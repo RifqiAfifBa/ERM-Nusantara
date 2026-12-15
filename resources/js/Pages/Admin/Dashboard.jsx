@@ -477,7 +477,7 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                         >
                             <PlayIcon size={17} />
                             Panggil berikutnya
-                            <kbd className="ml-1 hidden rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 text-[0.65rem] font-semibold lg:inline">
+                            <kbd className="ml-1 hidden rounded-md border border-current px-1.5 py-0.5 text-[0.65rem] font-semibold opacity-70 lg:inline">
                                 Alt+N
                             </kbd>
                         </DrawOutlineButton>
@@ -1009,7 +1009,7 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                                 className="btn-danger min-h-[48px] border-red-700 bg-red-700 text-white hover:bg-red-800"
                             >
                                 {cancelling ? (
-                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
+                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
                                 ) : (
                                     <XCircleIcon size={18} />
                                 )}
@@ -1074,7 +1074,7 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                                 className="btn-primary min-h-[48px]"
                             >
                                 {resetting ? (
-                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
+                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
                                 ) : (
                                     <KeyIcon size={18} />
                                 )}

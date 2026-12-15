@@ -77,20 +77,79 @@
         @apply min-h-[128px] w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base leading-relaxed text-ink shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus:border-clinical focus:outline-none focus:ring-4 focus:ring-clinical/10;
     }
 
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost,
+    .btn-danger {
+        @apply relative overflow-hidden;
+        isolation: isolate;
+        transition: color 0.35s ease, border-color 0.35s ease, background-color 0.35s ease;
+    }
+
+    .btn-primary::before,
+    .btn-secondary::before,
+    .btn-ghost::before,
+    .btn-danger::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: var(--btn-slide-fill, var(--clinical));
+        transform: translateX(-101%);
+        transition: transform 0.35s ease;
+    }
+
+    .btn-primary:not(:disabled):hover::before,
+    .btn-primary:not(:disabled):focus-visible::before,
+    .btn-secondary:not(:disabled):hover::before,
+    .btn-secondary:not(:disabled):focus-visible::before,
+    .btn-ghost:not(:disabled):hover::before,
+    .btn-ghost:not(:disabled):focus-visible::before,
+    .btn-danger:not(:disabled):hover::before,
+    .btn-danger:not(:disabled):focus-visible::before {
+        transform: translateX(0);
+    }
+
+    .btn-primary:not(:disabled):hover,
+    .btn-primary:not(:disabled):focus-visible,
+    .btn-secondary:not(:disabled):hover,
+    .btn-secondary:not(:disabled):focus-visible,
+    .btn-ghost:not(:disabled):hover,
+    .btn-ghost:not(:disabled):focus-visible,
+    .btn-danger:not(:disabled):hover,
+    .btn-danger:not(:disabled):focus-visible {
+        color: var(--btn-slide-hover-text, #fff);
+    }
+
+    .btn-primary:disabled::before,
+    .btn-secondary:disabled::before,
+    .btn-ghost:disabled::before,
+    .btn-danger:disabled::before {
+        display: none;
+    }
+
     .btn-primary {
-        @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-clinical px-6 py-3 text-base font-bold text-white shadow-lg shadow-clinical/20 transition hover:bg-clinical-dark active:translate-y-px disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none;
+        @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-2 border-clinical bg-transparent px-8 py-3 text-base font-bold text-clinical active:translate-y-px disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500;
+        --btn-slide-fill: var(--clinical);
+        --btn-slide-hover-text: #fff;
     }
 
     .btn-secondary {
-        @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-hygiene/30 bg-white px-6 py-3 text-base font-bold text-hygiene-dark transition hover:border-hygiene hover:bg-hygiene-soft active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60;
+        @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-hygiene/30 bg-white px-6 py-3 text-base font-bold text-hygiene-dark active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60;
+        --btn-slide-fill: var(--hygiene);
+        --btn-slide-hover-text: #fff;
     }
 
     .btn-ghost {
-        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-base font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-ink;
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-base font-semibold text-slate-700;
+        --btn-slide-fill: #f1f5f9;
+        --btn-slide-hover-text: currentColor;
     }
 
     .btn-danger {
-        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-base font-bold text-red-700 transition hover:border-red-300 hover:bg-red-100;
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-base font-bold text-red-700;
+        --btn-slide-fill: #991b1b;
+        --btn-slide-hover-text: #fff;
     }
 
     .btn-patient {

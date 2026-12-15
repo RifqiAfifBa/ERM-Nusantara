@@ -230,7 +230,7 @@ export default function MedicalRecordForm({
                         >
                             <SaveIcon size={18} />
                             {isEdit ? 'Simpan perubahan' : 'Simpan & enkripsi RME'}
-                            <kbd className="ml-1 hidden rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 text-[0.65rem] font-semibold lg:inline">
+                            <kbd className="ml-1 hidden rounded-md border border-current px-1.5 py-0.5 text-[0.65rem] font-semibold opacity-70 lg:inline">
                                 Ctrl+S
                             </kbd>
                         </DrawOutlineButton>
