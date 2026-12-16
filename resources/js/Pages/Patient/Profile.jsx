@@ -1,4 +1,5 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
+import { useCallback, useState } from 'react';
 import DrawOutlineButton from '../../Components/DrawOutlineButton';
 import Field from '../../Components/Field';
 import {
@@ -10,10 +11,12 @@ import {
     HistoryIcon,
     KeyIcon,
     LockIcon,
+    LogoutIcon,
     PhoneIcon,
     ShieldCheckIcon,
     UserIcon,
 } from '../../Components/Icons';
+import Modal from '../../Components/Modal';
 import PageHeader from '../../Components/PageHeader';
 import PasswordInput from '../../Components/PasswordInput';
 import PatientLayout from '../../Components/PatientLayout';
@@ -32,6 +35,22 @@ export default function PatientProfile({ profile, stats }) {
         password: '',
         password_confirmation: '',
     });
+
+    const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+    const closeLogoutDialog = useCallback(() => {
+        if (!isLoggingOut) {
+            setIsLogoutDialogOpen(false);
+        }
+    }, [isLoggingOut]);
+
+    const confirmLogout = () => {
+        router.post('/logout', {}, {
+            onStart: () => setIsLoggingOut(true),
+            onFinish: () => setIsLoggingOut(false),
+        });
+    };
 
     const submitContact = (event) => {
         event.preventDefault();
@@ -131,6 +150,28 @@ export default function PatientProfile({ profile, stats }) {
                         <LockIcon size={17} className="mt-0.5 shrink-0 text-slate-400" />
                         Nama, NIK, dan tanggal lahir hanya dapat diubah oleh petugas pendaftaran dengan verifikasi identitas.
                     </div>
+
+                    <section className="app-card p-4 sm:p-5">
+                        <div className="flex items-start gap-3">
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700">
+                                <LogoutIcon size={19} />
+                            </span>
+                            <div>
+                                <h2 className="text-base font-extrabold text-ink">Keluar dari portal</h2>
+                                <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                                    Akhiri sesi di perangkat ini. Selalu keluar setelah memakai perangkat bersama atau komputer umum.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setIsLogoutDialogOpen(true)}
+                            className="btn-danger mt-4 w-full"
+                        >
+                            <LogoutIcon size={18} />
+                            Keluar
+                        </button>
+                    </section>
                 </div>
 
                 <div className="space-y-5">
@@ -285,6 +326,34 @@ export default function PatientProfile({ profile, stats }) {
                     ) : null}
                 </div>
             </div>
+
+            <Modal
+                open={isLogoutDialogOpen}
+                onClose={closeLogoutDialog}
+                title="Keluar dari portal?"
+                description="Anda perlu masuk kembali dengan NIK dan kata sandi untuk membuka portal pasien."
+                size="sm"
+            >
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button
+                        type="button"
+                        onClick={closeLogoutDialog}
+                        disabled={isLoggingOut}
+                        className="btn-secondary"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        onClick={confirmLogout}
+                        disabled={isLoggingOut}
+                        className="btn-danger"
+                    >
+                        <LogoutIcon size={18} />
+                        {isLoggingOut ? 'Memproses…' : 'Ya, keluar'}
+                    </button>
+                </div>
+            </Modal>
         </PatientLayout>
     );
 }

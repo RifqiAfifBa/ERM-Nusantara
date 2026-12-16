@@ -40,6 +40,21 @@ class PatientPortalTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_patient_can_logout_and_is_redirected_to_patient_login(): void
+    {
+        $user = User::factory()->patient()->create();
+
+        $this->actingAs($user)
+            ->post(route('logout'))
+            ->assertRedirect(route('pasien.login'))
+            ->assertSessionHas('success');
+
+        $this->assertGuest();
+
+        $this->get(route('pasien.profile.edit'))
+            ->assertRedirect(route('pasien.login'));
+    }
+
     public function test_unactivated_patient_is_sent_to_activation_flow(): void
     {
         $patient = Patient::factory()->create(['nik' => '3171015803660001']);
