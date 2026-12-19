@@ -46,6 +46,33 @@ class QueueDisplayTest extends TestCase
                 ->where('today.iso', today()->toDateString()));
     }
 
+    public function test_public_queue_display_exposes_call_count_and_time_so_recalls_are_announced(): void
+    {
+        $this->travelTo(today()->setTime(9, 0));
+
+        $appointment = Appointment::factory()->create([
+            'queue_number' => 'A-04',
+            'status' => Appointment::STATUS_IN_PROGRESS,
+            'visit_date' => today()->toDateString(),
+            'call_count' => 1,
+            'called_at' => now(),
+        ]);
+
+        $this->get(route('queue.display'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('currentQueue.call_count', 1)
+                ->where('currentQueue.called_at', now()->toIso8601String()));
+
+        $this->travel(2)->minutes();
+        $appointment->forceFill(['call_count' => 2, 'called_at' => now()])->save();
+
+        $this->get(route('queue.display'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('currentQueue.appointment_id', $appointment->appointment_id)
+                ->where('currentQueue.call_count', 2)
+                ->where('currentQueue.called_at', now()->toIso8601String()));
+    }
+
     public function test_public_queue_display_handles_no_active_call(): void
     {
         $this->get(route('queue.display'))

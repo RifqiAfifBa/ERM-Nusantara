@@ -22,6 +22,7 @@ import {
 } from '../../Components/Icons';
 import Modal from '../../Components/Modal';
 import PageHeader from '../../Components/PageHeader';
+import QueueEntryModal from '../../Components/QueueEntryModal';
 import SectionCard from '../../Components/SectionCard';
 import StatCard from '../../Components/StatCard';
 import StatusBadge from '../../Components/StatusBadge';
@@ -102,6 +103,7 @@ function QueueActions({ appointment, onCancel }) {
 
 export default function AdminDashboard({ stats, queues, currentQueue, polyclinics, today }) {
     const [registrationOpen, setRegistrationOpen] = useState(false);
+    const [queueEntryOpen, setQueueEntryOpen] = useState(false);
     const [search, setSearch] = useState('');
     const [cancelTarget, setCancelTarget] = useState(null);
     const [cancelling, setCancelling] = useState(false);
@@ -414,6 +416,14 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                             <PlusIcon size={18} />
                             Daftarkan pasien
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => setQueueEntryOpen(true)}
+                            className="btn-primary min-h-[48px] text-sm"
+                        >
+                            <ClockIcon size={18} />
+                            Masukkan ke antrean
+                        </button>
                     </>
                 }
             />
@@ -625,10 +635,18 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                             </div>
                         </div>
                         <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                            Cari NIK di arsip, lengkapi identitas, lalu pilih poliklinik. Nomor antrean dibuat otomatis.
+                            Pasien lama cukup dicari lalu dimasukkan ke antrean. Pasien baru didaftarkan dengan identitas
+                            lengkap. Nomor antrean dibuat otomatis.
                         </p>
-                        <button type="button" onClick={openRegistration} className="btn-primary mt-4 w-full">
-                            <PlusIcon size={18} /> Daftarkan pasien
+                        <button type="button" onClick={() => setQueueEntryOpen(true)} className="btn-primary mt-4 w-full">
+                            <ClockIcon size={18} /> Masukkan ke antrean
+                        </button>
+                        <button
+                            type="button"
+                            onClick={openRegistration}
+                            className="btn-ghost mt-2 w-full border border-line bg-white text-sm"
+                        >
+                            <PlusIcon size={18} /> Daftarkan pasien baru
                         </button>
                         <button
                             type="button"
@@ -1101,6 +1119,13 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                     </div>
                 )}
             </Modal>
+
+            <QueueEntryModal
+                open={queueEntryOpen}
+                onClose={() => setQueueEntryOpen(false)}
+                polyclinics={polyclinics}
+                queues={queues}
+            />
         </AdminLayout>
     );
 }

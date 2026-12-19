@@ -91,6 +91,82 @@ class AdminWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_admin_adds_registered_patient_to_today_queue_without_changing_identity(): void
+    {
+        $admin = User::factory()->create();
+        $patient = Patient::factory()->create(['full_name' => 'Siti Rahmawati']);
+        $polyclinic = config('clinic.polyclinics')[0];
+
+        $this->actingAs($admin)
+            ->from(route('admin.dashboard'))
+            ->post(route('admin.queue.store'), [
+                'patient_id' => $patient->patient_id,
+                'polyclinic_name' => $polyclinic['name'],
+                'doctor_name' => $polyclinic['doctors'][0],
+            ])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('success');
+
+        $appointment = Appointment::query()->where('patient_id', $patient->patient_id)->firstOrFail();
+        $this->assertSame('A-01', $appointment->queue_number);
+        $this->assertSame(Appointment::STATUS_WAITING, $appointment->status);
+        $this->assertSame($polyclinic['doctors'][0], $appointment->doctor_name);
+        $this->assertTrue($appointment->visit_date->isToday());
+        $this->assertSame('Siti Rahmawati', $patient->fresh()->full_name);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin->user_id,
+            'action_type' => AuditLog::ACTION_CREATE_APPOINTMENT,
+            'target_resource' => 'appointment:'.$appointment->appointment_id,
+        ]);
+    }
+
+    public function test_admin_cannot_queue_patient_twice_in_same_polyclinic_today(): void
+    {
+        $admin = User::factory()->create();
+        $patient = Patient::factory()->create();
+        $polyclinic = config('clinic.polyclinics')[0];
+        $payload = [
+            'patient_id' => $patient->patient_id,
+            'polyclinic_name' => $polyclinic['name'],
+            'doctor_name' => $polyclinic['doctors'][0],
+        ];
+
+        $this->actingAs($admin)->post(route('admin.queue.store'), $payload)->assertSessionHas('success');
+
+        $this->actingAs($admin)
+            ->post(route('admin.queue.store'), $payload)
+            ->assertSessionHasErrors('patient_id');
+
+        $this->assertSame(1, Appointment::query()->where('patient_id', $patient->patient_id)->count());
+    }
+
+    public function test_queue_entry_rejects_doctor_outside_selected_polyclinic_and_non_admin(): void
+    {
+        $admin = User::factory()->create();
+        $patient = Patient::factory()->create();
+        $polyclinics = config('clinic.polyclinics');
+        $payload = [
+            'patient_id' => $patient->patient_id,
+            'polyclinic_name' => $polyclinics[0]['name'],
+            'doctor_name' => $polyclinics[1]['doctors'][0],
+        ];
+
+        $this->actingAs($admin)
+            ->post(route('admin.queue.store'), $payload)
+            ->assertSessionHasErrors('doctor_name');
+
+        $doctor = User::factory()->doctor('dr. Fajar Ramadhan')->create();
+        $payload['doctor_name'] = $polyclinics[0]['doctors'][0];
+
+        $this->actingAs($doctor)
+            ->post(route('admin.queue.store'), $payload)
+            ->assertRedirect(route('dokter.dashboard'))
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Appointment::query()->count());
+    }
+
     public function test_admin_can_cancel_waiting_queue_but_not_in_progress_or_finished(): void
     {
         $admin = User::factory()->create();

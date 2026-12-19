@@ -21,6 +21,7 @@ import PageHeader from '../../Components/PageHeader';
 import SectionCard from '../../Components/SectionCard';
 import StatCard from '../../Components/StatCard';
 import StatusBadge from '../../Components/StatusBadge';
+import { announceQueue } from '../../lib/announce';
 import { formatDate, initials } from '../../lib/format';
 
 function ActionButton({ children, onClick, disabled, tone = 'secondary', title }) {
@@ -113,6 +114,27 @@ function QueueActions({ appointment, busy, onCallNext, onStart, onRecall, onSkip
     );
 }
 
+/**
+ * Bunyikan panggilan hanya bila server benar-benar memanggil: nomor berganti atau
+ * jumlah panggilan bertambah. Penolakan (flash error) tidak menimbulkan suara.
+ */
+function announceIfCalled(previousQueue, nextQueue) {
+    if (!nextQueue) {
+        return;
+    }
+
+    const isNewCall = nextQueue.appointment_id !== previousQueue?.appointment_id;
+    const isRecall = !isNewCall && (nextQueue.call_count ?? 0) > (previousQueue?.call_count ?? 0);
+
+    if (isNewCall || isRecall) {
+        announceQueue({
+            queueNumber: nextQueue.queue_number,
+            patientName: nextQueue.patient?.full_name,
+            polyclinicName: nextQueue.polyclinic_name,
+        });
+    }
+}
+
 export default function DokterDashboard({ doctor, stats, queues = [], currentQueue, today }) {
     const [search, setSearch] = useState('');
     const [busy, setBusy] = useState(false);
@@ -149,11 +171,12 @@ export default function DokterDashboard({ doctor, stats, queues = [], currentQue
         );
     }, [queues, search]);
 
-    const postAction = (url) => {
+    const postAction = (url, { announce = false } = {}) => {
         if (busy) {
             return;
         }
 
+        const previousQueue = currentQueue;
         setBusy(true);
         router.post(
             url,
@@ -161,14 +184,20 @@ export default function DokterDashboard({ doctor, stats, queues = [], currentQue
             {
                 preserveScroll: true,
                 preserveState: true,
+                onSuccess: (page) => {
+                    if (announce) {
+                        announceIfCalled(previousQueue, page.props.currentQueue);
+                    }
+                },
                 onFinish: () => setBusy(false),
             },
         );
     };
 
-    const callNext = () => postAction('/dokter/antrean/panggil');
+    const callNext = () => postAction('/dokter/antrean/panggil', { announce: true });
     const startRme = (appointment) => postAction(`/dokter/antrean/${appointment.appointment_id}/mulai`);
-    const recall = (appointment) => postAction(`/dokter/antrean/${appointment.appointment_id}/panggil-ulang`);
+    const recall = (appointment) =>
+        postAction(`/dokter/antrean/${appointment.appointment_id}/panggil-ulang`, { announce: true });
     const skip = (appointment) => {
         if (window.confirm(`Tandai antrean ${appointment.queue_number} - ${appointment.patient?.full_name} sebagai terlewat?`)) {
             postAction(`/dokter/antrean/${appointment.appointment_id}/lewati`);

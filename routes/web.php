@@ -75,6 +75,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:ADMIN'])->grou
     Route::post('/pasien/{patient}/reset-password', [PatientController::class, 'resetPassword'])
         ->name('patients.reset-password');
 
+    Route::post('/antrean', [AdminQueueController::class, 'store'])->name('queue.store');
     Route::post('/antrean/{appointment}/batal', [AdminQueueController::class, 'cancel'])
         ->name('queue.cancel');
 

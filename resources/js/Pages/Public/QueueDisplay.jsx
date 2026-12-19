@@ -6,6 +6,7 @@ import {
     ClockIcon,
     StethoscopeIcon,
 } from '../../Components/Icons';
+import { announceQueue, isSpeechSupported, primeSpeechVoices, stopAnnouncement } from '../../lib/announce';
 import { formatDate } from '../../lib/format';
 
 function WaitingRow({ queue, index }) {
@@ -67,13 +68,18 @@ export default function QueueDisplay({
     }, [pollIntervalMs]);
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        if (!isSpeechSupported()) {
             setAudioSupported(false);
         }
     }, []);
 
+    // Setiap panggilan (termasuk panggil ulang) punya kunci unik dari nomor, jumlah, dan waktu panggil.
+    const callKey = currentQueue
+        ? `${currentQueue.appointment_id}:${currentQueue.call_count ?? 0}:${currentQueue.called_at ?? ''}`
+        : null;
+
     useEffect(() => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        if (!isSpeechSupported()) {
             return;
         }
 
@@ -83,46 +89,35 @@ export default function QueueDisplay({
             return;
         }
 
-        if (!audioEnabled || currentQueue.appointment_id === lastSpokenRef.current) {
+        if (!audioEnabled || callKey === lastSpokenRef.current) {
             return;
         }
 
-        lastSpokenRef.current = currentQueue.appointment_id;
+        lastSpokenRef.current = callKey;
 
-        const utterance = new SpeechSynthesisUtterance(
-            `Nomor antrean ${currentQueue.queue_number}. ${currentQueue.patient_name}. Silakan menuju ${currentQueue.polyclinic_name}.`,
-        );
-        utterance.lang = 'id-ID';
-        utterance.rate = 0.92;
-
-        const indonesianVoice = window.speechSynthesis
-            .getVoices()
-            .find((voice) => voice.lang?.toLowerCase().startsWith('id'));
-
-        if (indonesianVoice) {
-            utterance.voice = indonesianVoice;
-        }
-
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(utterance);
-    }, [audioEnabled, currentQueue]);
+        announceQueue({
+            queueNumber: currentQueue.queue_number,
+            patientName: currentQueue.patient_name,
+            polyclinicName: currentQueue.polyclinic_name,
+        });
+    }, [audioEnabled, callKey, currentQueue]);
 
     const toggleAudio = () => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        if (!isSpeechSupported()) {
             setAudioSupported(false);
 
             return;
         }
 
         if (audioEnabled) {
-            window.speechSynthesis.cancel();
+            stopAnnouncement();
             setAudioEnabled(false);
             lastSpokenRef.current = null;
 
             return;
         }
 
-        window.speechSynthesis.getVoices();
+        primeSpeechVoices();
         lastSpokenRef.current = null;
         setAudioEnabled(true);
     };

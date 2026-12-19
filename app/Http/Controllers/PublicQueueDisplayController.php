@@ -52,6 +52,8 @@ class PublicQueueDisplayController extends Controller
      *     polyclinic_name: string,
      *     doctor_name: string,
      *     status: string,
+     *     call_count: int,
+     *     called_at: string|null,
      *     updated_at: string|null
      * }
      */
@@ -64,6 +66,8 @@ class PublicQueueDisplayController extends Controller
             'polyclinic_name' => $appointment->polyclinic_name,
             'doctor_name' => $appointment->doctor_name,
             'status' => $appointment->status,
+            'call_count' => (int) $appointment->call_count,
+            'called_at' => $appointment->called_at?->toIso8601String(),
             'updated_at' => $appointment->updated_at?->toIso8601String(),
         ];
     }

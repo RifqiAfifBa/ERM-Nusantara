@@ -3,16 +3,66 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreQueueEntryRequest;
 use App\Models\Appointment;
 use App\Models\AuditLog;
+use App\Models\Patient;
 use App\Services\AuditTrail;
+use App\Services\QueueNumberService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Loket hanya dapat membatalkan antrean yang belum dipanggil ke ruang periksa.
+ * Loket memasukkan pasien terdaftar ke antrean hari ini dan hanya dapat
+ * membatalkan antrean yang belum dipanggil ke ruang periksa.
  */
 class QueueController extends Controller
 {
+    public function store(
+        StoreQueueEntryRequest $request,
+        QueueNumberService $queueNumbers,
+        AuditTrail $auditTrail,
+    ): RedirectResponse {
+        $data = $request->validated();
+        $patient = Patient::query()->findOrFail($data['patient_id']);
+
+        $hasActiveQueue = Appointment::query()
+            ->today()
+            ->active()
+            ->where('patient_id', $patient->patient_id)
+            ->where('polyclinic_name', $data['polyclinic_name'])
+            ->exists();
+
+        if ($hasActiveQueue) {
+            return back()->withErrors([
+                'patient_id' => "{$patient->full_name} sudah memiliki antrean aktif di {$data['polyclinic_name']} hari ini.",
+            ]);
+        }
+
+        $appointment = DB::transaction(function () use ($data, $patient, $queueNumbers, $auditTrail): Appointment {
+            $appointment = Appointment::create([
+                'patient_id' => $patient->patient_id,
+                'queue_number' => $queueNumbers->next($data['polyclinic_name']),
+                'polyclinic_name' => $data['polyclinic_name'],
+                'doctor_name' => $data['doctor_name'],
+                'status' => Appointment::STATUS_WAITING,
+                'visit_date' => today(),
+            ]);
+
+            $auditTrail->record(
+                AuditLog::ACTION_CREATE_APPOINTMENT,
+                'appointment:'.$appointment->appointment_id,
+            );
+
+            return $appointment;
+        });
+
+        return back()->with(
+            'success',
+            "{$patient->full_name} masuk antrean {$appointment->queue_number} di {$appointment->polyclinic_name}.",
+        );
+    }
+
     public function cancel(Appointment $appointment, AuditTrail $auditTrail): RedirectResponse
     {
         if (! $appointment->visit_date->isToday()) {
