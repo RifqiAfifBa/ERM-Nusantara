@@ -62,7 +62,7 @@ export default function PatientLogin() {
     return (
         <GuestLayout
             title="Masuk Portal Pasien"
-            secondaryLink={{ href: '/admin/login', label: 'Portal Petugas' }}
+            secondaryLink={{ href: '/dokter/login', label: 'Portal Dokter' }}
             showTextScale
         >
             <div className="my-auto grid items-stretch overflow-hidden rounded-[2.2rem] border border-white/80 bg-white shadow-dock lg:grid-cols-[1fr_0.9fr]">

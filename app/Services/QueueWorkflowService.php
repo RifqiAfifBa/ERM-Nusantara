@@ -8,6 +8,7 @@ use App\Models\Encounter;
 use App\Models\Patient;
 use App\Models\User;
 use DomainException;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -278,8 +279,16 @@ class QueueWorkflowService
         return $candidate;
     }
 
+    /**
+     * Siarkan perubahan antrean secara realtime. Kegagalan server WebSocket
+     * hanya dilaporkan ke log agar alur antrean yang sudah tersimpan tidak gagal.
+     */
     private function broadcast(Appointment $appointment): void
     {
-        QueueStatusUpdated::dispatch($appointment->loadMissing('patient'));
+        try {
+            QueueStatusUpdated::dispatch($appointment->loadMissing('patient'));
+        } catch (BroadcastException $exception) {
+            report($exception);
+        }
     }
 }

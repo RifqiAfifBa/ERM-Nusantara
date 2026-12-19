@@ -37,7 +37,8 @@ export default function DokterLogin() {
     return (
         <GuestLayout
             title="Masuk Dokter"
-            secondaryLink={{ href: '/pasien/login', label: 'Portal Pasien' }}
+            backLink={{ href: '/pasien/login', label: 'Portal Pasien' }}
+            secondaryLink={{ href: '/admin/login', label: 'Portal Petugas' }}
             maxWidth="max-w-6xl"
         >
             <div className="my-auto grid overflow-hidden rounded-[2rem] border border-white/80 bg-white shadow-dock lg:grid-cols-[1.05fr_0.95fr]">

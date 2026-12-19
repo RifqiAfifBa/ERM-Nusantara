@@ -16,7 +16,7 @@ import {
 const navigation = [
     { key: 'dashboard', label: 'Antrean & Layanan', href: '/dokter/dashboard', icon: DashboardIcon },
     { key: 'history', label: 'Riwayat Pasien', href: '/dokter/riwayat', icon: HistoryIcon },
-    { key: 'break-glass', label: 'Akses Darurat', href: '/dokter/break-glass', icon: ShieldCheckIcon },
+    { key: 'break-glass', label: 'Akses Darurat', href: '/dokter/akses-darurat', icon: ShieldCheckIcon },
 ];
 
 function initials(name = '') {

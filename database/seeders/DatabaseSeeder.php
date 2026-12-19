@@ -328,9 +328,8 @@ class DatabaseSeeder extends Seeder
         $password = (string) config('clinic.demo.doctor.password', 'dokter123');
 
         foreach (app(ClinicCatalog::class)->doctors() as $doctor) {
-            User::create([
+            User::firstOrCreate(['username' => $doctor['username']], [
                 'nik' => null,
-                'username' => $doctor['username'],
                 'password_hash' => $password,
                 'full_name' => $doctor['name'],
                 'role' => User::ROLE_DOKTER,

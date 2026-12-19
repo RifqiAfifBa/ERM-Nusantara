@@ -15,6 +15,9 @@ import PageHeader from '../../Components/PageHeader';
 import SectionCard from '../../Components/SectionCard';
 import { formatDate } from '../../lib/format';
 
+/** Ubah ke false untuk mengaktifkan kembali formulir akses darurat. */
+const isUnderMaintenance = true;
+
 export default function DokterBreakGlass() {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
@@ -87,6 +90,25 @@ export default function DokterBreakGlass() {
             preserveScroll: true,
         });
     };
+
+    if (isUnderMaintenance) {
+        return (
+            <DoctorLayout title="Akses Darurat" active="break-glass">
+                <PageHeader eyebrow="Protokol Break-Glass" title="Akses darurat pasien" />
+
+                <section className="app-card mt-6 flex flex-col items-center px-6 py-14 text-center sm:py-20">
+                    <span className="grid h-16 w-16 place-items-center rounded-3xl bg-amber-100 text-amber-700">
+                        <AlertTriangleIcon size={30} />
+                    </span>
+                    <h2 className="mt-5 text-2xl font-extrabold text-ink">Maintenance System</h2>
+                    <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600">
+                        Fitur akses darurat sedang dalam pemeliharaan sistem dan untuk sementara tidak dapat digunakan.
+                        Silakan coba kembali nanti.
+                    </p>
+                </section>
+            </DoctorLayout>
+        );
+    }
 
     return (
         <DoctorLayout title="Akses Darurat" active="break-glass">

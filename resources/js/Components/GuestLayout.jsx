@@ -2,12 +2,13 @@ import { Head, Link } from '@inertiajs/react';
 import Brand from './Brand';
 import FlashMessage from './FlashMessage';
 import TextScaleControl from './TextScaleControl';
-import { ArrowRightIcon, LockIcon, ShieldCheckIcon } from './Icons';
+import { ArrowLeftIcon, ArrowRightIcon, LockIcon, ShieldCheckIcon } from './Icons';
 
 export default function GuestLayout({
     title,
     children,
     secondaryLink,
+    backLink,
     showTextScale = false,
     maxWidth = 'max-w-6xl',
 }) {
@@ -35,6 +36,15 @@ export default function GuestLayout({
 
                     <div className="flex items-center gap-2">
                         {showTextScale ? <TextScaleControl compact /> : null}
+                        {backLink ? (
+                            <Link
+                                href={backLink.href}
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-600 transition hover:bg-white/70 hover:text-clinical"
+                            >
+                                <ArrowLeftIcon size={15} />
+                                {backLink.label}
+                            </Link>
+                        ) : null}
                         {secondaryLink ? (
                             <Link
                                 href={secondaryLink.href}

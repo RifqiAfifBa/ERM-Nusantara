@@ -11,6 +11,7 @@ use App\Models\MedicalRecord;
 use App\Models\Patient;
 use App\Models\Prescription;
 use App\Models\User;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -189,6 +190,34 @@ class DoctorWorkflowTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertSame(Appointment::STATUS_IN_PROGRESS, $second->fresh()->status);
+    }
+
+    public function test_call_next_succeeds_and_is_audited_when_broadcast_server_is_unreachable(): void
+    {
+        Event::listen(QueueStatusUpdated::class, function (): void {
+            throw new BroadcastException('Pusher error: cURL error 7: Failed to connect to localhost:8080');
+        });
+
+        $doctor = User::factory()->doctor('dr. Fajar Ramadhan')->create();
+        $appointment = Appointment::factory()->create([
+            'queue_number' => 'A-01',
+            'doctor_name' => $doctor->full_name,
+            'polyclinic_name' => 'Poli Umum',
+            'visit_date' => today()->toDateString(),
+        ]);
+
+        $this->actingAs($doctor)
+            ->from(route('dokter.dashboard'))
+            ->post(route('dokter.queue.call-next'))
+            ->assertRedirect(route('dokter.dashboard'))
+            ->assertSessionHas('success');
+
+        $this->assertSame(Appointment::STATUS_IN_PROGRESS, $appointment->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $doctor->user_id,
+            'action_type' => AuditLog::ACTION_CALL_QUEUE,
+            'target_resource' => 'appointment:'.$appointment->appointment_id,
+        ]);
     }
 
     public function test_skip_is_rejected_before_three_calls(): void

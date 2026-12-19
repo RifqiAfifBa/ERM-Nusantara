@@ -192,7 +192,7 @@ export default function DokterDashboard({ doctor, stats, queues = [], currentQue
                             <ExternalLinkIcon size={17} />
                             Layar antrean
                         </a>
-                        <Link href="/dokter/break-glass" className="btn-secondary min-h-[48px] text-sm">
+                        <Link href="/dokter/akses-darurat" className="btn-secondary min-h-[48px] text-sm">
                             <ShieldCheckIcon size={17} />
                             Akses darurat
                         </Link>
