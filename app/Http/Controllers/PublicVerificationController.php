@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MedicalRecord;
 use App\Services\ResumePdfService;
+use App\Support\ClinicCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -20,10 +21,13 @@ class PublicVerificationController extends Controller
         MedicalRecord $record,
         ResumePdfService $resumePdf,
     ): Response {
-        $record->loadMissing(['patient', 'encounter.appointment']);
+        $record->loadMissing(['patient', 'doctor', 'encounter.appointment', 'encounter.informedConsents']);
 
         $patient = $record->patient;
         $appointment = $record->encounter?->appointment;
+        $doctorProfile = app(ClinicCatalog::class)->doctorProfile(
+            $record->doctor?->full_name ?? $appointment?->doctor_name ?? '',
+        );
 
         if ($patient === null || $appointment === null) {
             abort(404, 'Data resume medis tidak lengkap.');
@@ -50,9 +54,15 @@ class PublicVerificationController extends Controller
                 'record_id' => $record->record_id,
                 'visit_date' => $appointment->visit_date?->toDateString(),
                 'polyclinic_name' => $appointment->polyclinic_name,
-                'doctor_name' => $appointment->doctor_name,
+                'doctor_name' => $record->doctor?->full_name ?? $appointment->doctor_name,
+                'doctor_sip_number' => $record->doctor?->sip_number ?? $doctorProfile['sip_number'],
+                'doctor_str_number' => $record->doctor?->str_number ?? $doctorProfile['str_number'],
                 'icd10_code' => $record->icd10_code,
                 'icd10_description' => $record->icd10_description,
+                'referral_type' => $record->referral_type,
+                'referral_target' => $record->referral_target,
+                'consent_count' => $record->encounter->informedConsents->count(),
+                'signed_at' => $record->created_at?->toIso8601String(),
             ],
             'facility' => config('clinic.hospital'),
         ]);

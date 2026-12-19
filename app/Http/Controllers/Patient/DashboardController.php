@@ -25,7 +25,8 @@ class DashboardController extends Controller
             ->whereDate('visit_date', today())
             ->with('medicalRecord')
             ->orderByRaw(
-                "CASE status WHEN 'IN_PROGRESS' THEN 0 WHEN 'WAITING' THEN 1 WHEN 'COMPLETED' THEN 2 ELSE 3 END",
+                "CASE status WHEN 'IN_PROGRESS' THEN 0 WHEN 'WAITING' THEN 1 "
+                ."WHEN 'COMPLETED' THEN 2 WHEN 'SKIPPED' THEN 3 ELSE 4 END",
             )
             ->orderBy('queue_number')
             ->first();
@@ -116,6 +117,15 @@ class DashboardController extends Controller
             'polyclinic_name' => $appointment->polyclinic_name,
             'doctor_name' => $appointment->doctor_name,
             'status' => $appointment->status,
+            'status_label' => match ($appointment->status) {
+                Appointment::STATUS_WAITING => 'MENUNGGU',
+                Appointment::STATUS_IN_PROGRESS => 'MASUK RUANGAN',
+                Appointment::STATUS_COMPLETED => 'SELESAI',
+                Appointment::STATUS_SKIPPED => 'TERLEWAT',
+                default => 'BATAL',
+            },
+            'call_count' => (int) $appointment->call_count,
+            'is_emergency' => (bool) $appointment->is_emergency,
             'visit_date' => $appointment->visit_date?->toDateString(),
             'record_id' => $appointment->medicalRecord?->record_id,
             'has_record' => $appointment->medicalRecord !== null,
@@ -134,10 +144,13 @@ class DashboardController extends Controller
             'visit_date' => $appointment?->visit_date?->toDateString(),
             'polyclinic_name' => $appointment?->polyclinic_name,
             'doctor_name' => $appointment?->doctor_name,
+            'doctor_signature' => $record->doctor_signature,
             'icd10_code' => $record->icd10_code,
             'icd10_description' => $record->icd10_description,
             'icd9_code' => $record->icd9_code,
             'icd9_description' => $record->icd9_description,
+            'referral_type' => $record->referral_type,
+            'referral_target' => $record->referral_target,
             'created_at' => $record->created_at?->toIso8601String(),
             'prescription_count' => (int) ($record->prescriptions_count ?? $record->prescriptions->count()),
             'medications' => $record->prescriptions

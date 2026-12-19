@@ -11,10 +11,20 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
- * Satu model pengguna melayani dua peran: ADMIN dan PASIEN.
+ * Satu model pengguna melayani tiga peran: ADMIN, DOKTER, dan PASIEN.
  * Kolom password_hash dipakai oleh guard web melalui override getAuthPassword().
  */
-#[Fillable(['nik', 'username', 'password_hash', 'full_name', 'role', 'is_password_set'])]
+#[Fillable([
+    'nik',
+    'username',
+    'password_hash',
+    'full_name',
+    'role',
+    'sip_number',
+    'str_number',
+    'is_password_set',
+    'is_active',
+])]
 #[Hidden(['password_hash'])]
 class User extends Authenticatable
 {
@@ -25,11 +35,10 @@ class User extends Authenticatable
 
     public const ROLE_ADMIN = 'ADMIN';
 
+    public const ROLE_DOKTER = 'DOKTER';
+
     public const ROLE_PASIEN = 'PASIEN';
 
-    /**
-     * Aplikasi tidak memakai fitur remember me, sehingga kolom token tidak diperlukan.
-     */
     protected $rememberTokenName = '';
 
     public function getAuthPassword(): string
@@ -52,9 +61,24 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class, 'user_id', 'user_id');
     }
 
+    public function encounters(): HasMany
+    {
+        return $this->hasMany(Encounter::class, 'doctor_id', 'user_id');
+    }
+
+    public function medicalRecords(): HasMany
+    {
+        return $this->hasMany(MedicalRecord::class, 'doctor_id', 'user_id');
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isDokter(): bool
+    {
+        return $this->role === self::ROLE_DOKTER;
     }
 
     public function isPasien(): bool
@@ -62,11 +86,21 @@ class User extends Authenticatable
         return $this->role === self::ROLE_PASIEN;
     }
 
+    public function homeRouteName(): string
+    {
+        return match ($this->role) {
+            self::ROLE_ADMIN => 'admin.dashboard',
+            self::ROLE_DOKTER => 'dokter.dashboard',
+            default => 'pasien.dashboard',
+        };
+    }
+
     protected function casts(): array
     {
         return [
             'password_hash' => 'hashed',
             'is_password_set' => 'boolean',
+            'is_active' => 'boolean',
         ];
     }
 }

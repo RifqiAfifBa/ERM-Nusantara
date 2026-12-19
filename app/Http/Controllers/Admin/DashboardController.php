@@ -21,7 +21,11 @@ class DashboardController extends Controller
 
         $queues = Appointment::query()
             ->today()
-            ->with(['patient', 'medicalRecord'])
+            ->with('patient')
+            ->orderByRaw(
+                "CASE status WHEN 'IN_PROGRESS' THEN 0 WHEN 'WAITING' THEN 1 "
+                ."WHEN 'COMPLETED' THEN 2 WHEN 'SKIPPED' THEN 3 ELSE 4 END",
+            )
             ->orderBy('queue_number')
             ->get()
             ->map(fn (Appointment $appointment): array => [
@@ -34,12 +38,12 @@ class DashboardController extends Controller
                 'patient' => [
                     'patient_id' => $appointment->patient->patient_id,
                     'nik' => $appointment->patient->nik,
+                    'no_rm' => $appointment->patient->no_rm,
                     'full_name' => $appointment->patient->full_name,
                     'birth_date' => $appointment->patient->birth_date?->toDateString(),
                     'phone_number' => $appointment->patient->phone_number,
                     'allergy_notes' => $appointment->patient->allergy_notes,
                 ],
-                'record_id' => $appointment->medicalRecord?->record_id,
             ]);
 
         $currentQueue = $queues->firstWhere('status', Appointment::STATUS_IN_PROGRESS);

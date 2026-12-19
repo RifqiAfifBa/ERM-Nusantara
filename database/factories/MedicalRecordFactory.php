@@ -23,6 +23,9 @@ class MedicalRecordFactory extends Factory
             'patient_id' => fn (array $attributes): int => Encounter::query()
                 ->findOrFail($attributes['encounter_id'])
                 ->patient_id,
+            'doctor_id' => fn (array $attributes): int => (int) Encounter::query()
+                ->findOrFail($attributes['encounter_id'])
+                ->doctor_id,
             'subjective_notes' => fake()->randomElement([
                 'Pasien mengeluh demam tiga hari, batuk berdahak, dan nyeri tenggorokan.',
                 'Pasien kontrol rutin hipertensi, mengaku kadang lupa minum obat.',
@@ -40,6 +43,8 @@ class MedicalRecordFactory extends Factory
             'supporting_exam_notes' => 'Pemeriksaan penunjang dasar dalam batas normal.',
             'consent_given' => true,
             'consent_notes' => 'Pasien menyetujui pemeriksaan dan tindakan setelah mendapat penjelasan.',
+            'referral_type' => MedicalRecord::REFERRAL_NONE,
+            'referral_target' => null,
             'plan_notes' => 'Terapi simtomatik, edukasi, dan kontrol sesuai perbaikan klinis.',
             'doctor_signature' => 'Dokter Pemeriksa',
         ];

@@ -30,6 +30,9 @@ class HandleInertiaRequests extends Middleware
                     'username' => $user->username,
                     'nik' => $user->nik,
                     'role' => $user->role,
+                    'sip_number' => $user->sip_number,
+                    'str_number' => $user->str_number,
+                    'is_active' => $user->is_active,
                     'is_password_set' => $user->is_password_set,
                 ],
             ],
@@ -39,7 +42,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'app' => [
                 'name' => config('app.name'),
-                'version' => '1.0.0',
+                'version' => '1.2.0',
                 'hospital' => config('clinic.hospital'),
             ],
             'demo' => app()->environment(['local', 'testing'])

@@ -9,63 +9,26 @@ use App\Services\AuditTrail;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * Pemanggilan antrean satu per satu agar ruang tunggu tidak menerima dua panggilan aktif.
+ * Loket hanya dapat membatalkan antrean yang belum dipanggil ke ruang periksa.
  */
 class QueueController extends Controller
 {
-    public function callNext(AuditTrail $auditTrail): RedirectResponse
-    {
-        $currentlyCalled = Appointment::query()
-            ->today()
-            ->where('status', Appointment::STATUS_IN_PROGRESS)
-            ->with('patient')
-            ->first();
-
-        if ($currentlyCalled instanceof Appointment) {
-            return back()->with(
-                'error',
-                "Masih ada pasien dipanggil: {$currentlyCalled->queue_number} - {$currentlyCalled->patient->full_name}. "
-                .'Selesaikan atau batalkan antrean tersebut terlebih dahulu.',
-            );
-        }
-
-        $next = Appointment::query()
-            ->today()
-            ->where('status', Appointment::STATUS_WAITING)
-            ->orderBy('queue_number')
-            ->first();
-
-        if (! $next instanceof Appointment) {
-            return back()->with('error', 'Tidak ada antrean berstatus menunggu untuk hari ini.');
-        }
-
-        $next->status = Appointment::STATUS_IN_PROGRESS;
-        $next->save();
-        $next->loadMissing('patient');
-
-        $auditTrail->record(
-            AuditLog::ACTION_CALL_QUEUE,
-            'appointment:'.$next->appointment_id,
-        );
-
-        return back()->with(
-            'success',
-            "Memanggil {$next->queue_number} - {$next->patient->full_name} ke {$next->polyclinic_name}.",
-        );
-    }
-
     public function cancel(Appointment $appointment, AuditTrail $auditTrail): RedirectResponse
     {
         if (! $appointment->visit_date->isToday()) {
             return back()->with('error', 'Hanya antrean hari ini yang dapat dibatalkan.');
         }
 
+        if ($appointment->status === Appointment::STATUS_IN_PROGRESS) {
+            return back()->with('error', 'Pasien sedang dilayani dokter. Pembatalan tidak dapat dilakukan dari loket.');
+        }
+
         if ($appointment->status === Appointment::STATUS_COMPLETED) {
             return back()->with('error', 'Antrean yang sudah selesai tidak dapat dibatalkan.');
         }
 
-        if ($appointment->status === Appointment::STATUS_CANCELLED) {
-            return back()->with('error', 'Antrean ini sudah dibatalkan sebelumnya.');
+        if (in_array($appointment->status, [Appointment::STATUS_CANCELLED, Appointment::STATUS_SKIPPED], true)) {
+            return back()->with('error', 'Antrean ini sudah dibatalkan atau ditandai terlewat sebelumnya.');
         }
 
         $appointment->status = Appointment::STATUS_CANCELLED;

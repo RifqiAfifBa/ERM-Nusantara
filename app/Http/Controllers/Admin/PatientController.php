@@ -37,6 +37,7 @@ class PatientController extends Controller
             ->with('user')
             ->where(function ($query) use ($term): void {
                 $query->where('nik', 'like', $term.'%')
+                    ->orWhere('no_rm', 'like', $term.'%')
                     ->orWhere('full_name', 'like', '%'.$term.'%');
             })
             ->orderBy('full_name')
@@ -45,6 +46,7 @@ class PatientController extends Controller
             ->map(fn (Patient $patient): array => [
                 'patient_id' => $patient->patient_id,
                 'nik' => $patient->nik,
+                'no_rm' => $patient->no_rm,
                 'full_name' => $patient->full_name,
                 'birth_date' => $patient->birth_date?->toDateString(),
                 'phone_number' => $patient->phone_number,

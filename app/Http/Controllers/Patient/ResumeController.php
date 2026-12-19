@@ -146,10 +146,13 @@ class ResumeController extends Controller
             'visit_date' => $appointment?->visit_date?->toDateString(),
             'polyclinic_name' => $appointment?->polyclinic_name,
             'doctor_name' => $appointment?->doctor_name,
+            'doctor_signature' => $record->doctor_signature,
             'icd10_code' => $record->icd10_code,
             'icd10_description' => $record->icd10_description,
             'icd9_code' => $record->icd9_code,
             'icd9_description' => $record->icd9_description,
+            'referral_type' => $record->referral_type,
+            'referral_target' => $record->referral_target,
             'created_at' => $record->created_at?->toIso8601String(),
         ];
     }

@@ -11,10 +11,12 @@ import {
     SettingsIcon,
     ShieldCheckIcon,
     StethoscopeIcon,
+    UsersIcon,
 } from './Icons';
 
 const navigation = [
     { key: 'dashboard', label: 'Dashboard', href: '/admin/dashboard', icon: DashboardIcon },
+    { key: 'users', label: 'Pengguna', href: '/admin/pengguna', icon: UsersIcon },
     { key: 'audit', label: 'Audit Trail', href: '/admin/audit', icon: ShieldCheckIcon },
     { key: 'settings', label: 'Pengaturan', href: '/admin/pengaturan', icon: SettingsIcon },
 ];

@@ -14,7 +14,17 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 /**
  * Antrean harian yang menghubungkan pasien dengan poliklinik dan dokter.
  */
-#[Fillable(['patient_id', 'queue_number', 'polyclinic_name', 'doctor_name', 'status', 'visit_date'])]
+#[Fillable([
+    'patient_id',
+    'queue_number',
+    'polyclinic_name',
+    'doctor_name',
+    'status',
+    'call_count',
+    'is_emergency',
+    'called_at',
+    'visit_date',
+])]
 class Appointment extends Model
 {
     /** @use HasFactory<AppointmentFactory> */
@@ -25,6 +35,8 @@ class Appointment extends Model
     public const STATUS_IN_PROGRESS = 'IN_PROGRESS';
 
     public const STATUS_COMPLETED = 'COMPLETED';
+
+    public const STATUS_SKIPPED = 'SKIPPED';
 
     public const STATUS_CANCELLED = 'CANCELLED';
 
@@ -62,10 +74,27 @@ class Appointment extends Model
         return $query->whereIn('status', [self::STATUS_WAITING, self::STATUS_IN_PROGRESS]);
     }
 
+    public function scopeForDoctor(Builder $query, User|string $doctor): Builder
+    {
+        $doctorName = $doctor instanceof User ? $doctor->full_name : $doctor;
+
+        return $query->where('doctor_name', $doctorName);
+    }
+
+    public function scopeOrderedForQueue(Builder $query): Builder
+    {
+        return $query->orderByRaw(
+            "CASE status WHEN 'IN_PROGRESS' THEN 0 WHEN 'WAITING' THEN 1 WHEN 'COMPLETED' THEN 2 WHEN 'SKIPPED' THEN 3 ELSE 4 END",
+        )->orderBy('queue_number');
+    }
+
     protected function casts(): array
     {
         return [
             'visit_date' => 'date',
+            'called_at' => 'datetime',
+            'is_emergency' => 'boolean',
+            'call_count' => 'integer',
         ];
     }
 }

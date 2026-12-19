@@ -19,8 +19,13 @@ export default function Modal({
     closeLabel = 'Tutup dialog',
 }) {
     const panelRef = useRef(null);
+    const onCloseRef = useRef(onClose);
     const titleId = useId();
     const descriptionId = useId();
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
 
     useEffect(() => {
         if (!open) {
@@ -36,7 +41,7 @@ export default function Modal({
         const handleKeyDown = (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
-                onClose();
+                onCloseRef.current();
                 return;
             }
 
@@ -75,7 +80,7 @@ export default function Modal({
                 previousActive.focus();
             }
         };
-    }, [open, onClose]);
+    }, [open]);
 
     return (
         <AnimatePresence>

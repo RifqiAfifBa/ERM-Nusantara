@@ -2,22 +2,36 @@
 
 namespace App\Services;
 
+use App\Models\InformedConsent;
 use App\Models\MedicalRecord;
+use App\Support\ClinicCatalog;
 use Illuminate\Support\Str;
 
 /**
- * Memetakan satu kunjungan ke Bundle FHIR berisi Patient, Encounter, Condition,
- * MedicationRequest, dan Composition sesuai profil interoperabilitas SatuSehat.
+ * Memetakan satu kunjungan ke Bundle FHIR R4 berisi Patient, Practitioner,
+ * Encounter, Condition, MedicationRequest, ServiceRequest rujukan, Consent,
+ * dan Composition sesuai profil interoperabilitas SatuSehat.
  */
 class SatuSehatFhirService
 {
+    public function __construct(private readonly ClinicCatalog $catalog) {}
+
     public function bundle(MedicalRecord $record): array
     {
-        $record->loadMissing(['patient', 'encounter.appointment', 'prescriptions']);
+        $record->loadMissing([
+            'patient',
+            'doctor',
+            'encounter.appointment',
+            'encounter.informedConsents',
+            'prescriptions',
+        ]);
 
         $patient = $record->patient;
         $appointment = $record->encounter->appointment;
+        $doctorName = $record->doctor?->full_name ?? $appointment->doctor_name;
+        $doctorProfile = $this->catalog->doctorProfile($doctorName);
         $patientRef = 'urn:uuid:'.Str::uuid();
+        $practitionerRef = 'urn:uuid:'.Str::uuid();
         $encounterRef = 'urn:uuid:'.Str::uuid();
         $conditionRef = 'urn:uuid:'.Str::uuid();
         $compositionRef = 'urn:uuid:'.Str::uuid();
@@ -44,6 +58,30 @@ class SatuSehatFhirService
                     'use' => 'mobile',
                 ]],
             ]),
+            $this->entry($practitionerRef, [
+                'resourceType' => 'Practitioner',
+                'id' => Str::uuid()->toString(),
+                'identifier' => [
+                    [
+                        'system' => 'urn:rme-nusantara:sip',
+                        'value' => $record->doctor?->sip_number ?? $doctorProfile['sip_number'],
+                    ],
+                    [
+                        'system' => 'urn:rme-nusantara:str',
+                        'value' => $record->doctor?->str_number ?? $doctorProfile['str_number'],
+                    ],
+                ],
+                'active' => true,
+                'name' => [[
+                    'use' => 'official',
+                    'text' => $doctorName,
+                ]],
+                'qualification' => [[
+                    'code' => [
+                        'text' => $doctorProfile['specialization'],
+                    ],
+                ]],
+            ]),
             $this->entry($encounterRef, [
                 'resourceType' => 'Encounter',
                 'id' => Str::uuid()->toString(),
@@ -54,12 +92,15 @@ class SatuSehatFhirService
                 'status' => 'finished',
                 'class' => [
                     'system' => 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
-                    'code' => 'AMB',
-                    'display' => 'ambulatory',
+                    'code' => $appointment->is_emergency ? 'EMER' : 'AMB',
+                    'display' => $appointment->is_emergency ? 'emergency' : 'ambulatory',
                 ],
                 'subject' => ['reference' => $patientRef],
                 'participant' => [[
-                    'individual' => ['display' => $appointment->doctor_name],
+                    'individual' => [
+                        'reference' => $practitionerRef,
+                        'display' => $doctorName,
+                    ],
                 ]],
                 'period' => ['start' => $appointment->visit_date?->toDateString()],
                 'serviceProvider' => ['display' => $hospital],
@@ -122,11 +163,130 @@ class SatuSehatFhirService
                 'subject' => ['reference' => $patientRef],
                 'encounter' => ['reference' => $encounterRef],
                 'authoredOn' => $record->created_at?->toIso8601String(),
-                'requester' => ['display' => $appointment->doctor_name],
+                'requester' => [
+                    'reference' => $practitionerRef,
+                    'display' => $doctorName,
+                ],
                 'dosageInstruction' => [[
                     'text' => trim($prescription->dosage.'; '.$prescription->instruction_schedule),
                 ]],
             ]);
+        }
+
+        $referralRef = null;
+
+        if ($record->referral_type !== MedicalRecord::REFERRAL_NONE && filled($record->referral_target)) {
+            $referralRef = 'urn:uuid:'.Str::uuid();
+            $entries[] = $this->entry($referralRef, [
+                'resourceType' => 'ServiceRequest',
+                'id' => Str::uuid()->toString(),
+                'status' => 'active',
+                'intent' => 'order',
+                'category' => [[
+                    'coding' => [[
+                        'system' => 'http://snomed.info/sct',
+                        'code' => '3457005',
+                        'display' => 'Patient referral',
+                    ]],
+                ]],
+                'priority' => $appointment->is_emergency ? 'urgent' : 'routine',
+                'code' => [
+                    'coding' => [[
+                        'system' => 'urn:rme-nusantara:referral-type',
+                        'code' => $record->referral_type,
+                        'display' => $record->referral_type === MedicalRecord::REFERRAL_INTERN
+                            ? 'Rujukan internal'
+                            : 'Rujukan eksternal',
+                    ]],
+                    'text' => $record->referral_target,
+                ],
+                'subject' => ['reference' => $patientRef],
+                'encounter' => ['reference' => $encounterRef],
+                'occurrenceDateTime' => $record->created_at?->toIso8601String(),
+                'requester' => [
+                    'reference' => $practitionerRef,
+                    'display' => $doctorName,
+                ],
+                'reasonCode' => [[
+                    'coding' => [[
+                        'system' => 'http://hl7.org/fhir/sid/icd-10',
+                        'code' => $record->icd10_code,
+                        'display' => $record->icd10_description,
+                    ]],
+                ]],
+                'note' => [['text' => $record->referral_target]],
+            ]);
+        }
+
+        $consentRefs = [];
+
+        foreach ($record->encounter->informedConsents as $consent) {
+            $consentRef = 'urn:uuid:'.Str::uuid();
+            $consentRefs[] = $consentRef;
+            $entries[] = $this->entry($consentRef, $this->consentResource(
+                $consent,
+                $patientRef,
+                $record,
+            ));
+        }
+
+        $sections = [
+            [
+                'title' => 'Diagnosis ICD-10',
+                'code' => ['text' => 'Diagnosis'],
+                'entry' => [['reference' => $conditionRef]],
+                'text' => $this->narrative(
+                    "{$record->icd10_code} - {$record->icd10_description}",
+                ),
+            ],
+            [
+                'title' => 'Tindakan ICD-9',
+                'code' => ['text' => 'Tindakan'],
+                'text' => $this->narrative(
+                    trim(($record->icd9_code ?? '-').' - '.($record->icd9_description ?? '-')),
+                ),
+            ],
+            [
+                'title' => 'Obat KFA',
+                'code' => ['text' => 'MedicationRequest'],
+                'entry' => array_map(fn (string $reference): array => [
+                    'reference' => $reference,
+                ], $medicationRefs),
+                'text' => $this->narrative($record->prescriptions->map(
+                    fn ($prescription): string => trim(
+                        $prescription->medication_name.' '.$prescription->dosage.'; '.$prescription->instruction_schedule,
+                    ),
+                )->implode("\n") ?: 'Tidak ada resep pada kunjungan ini.'),
+            ],
+            [
+                'title' => 'Catatan SOAP',
+                'code' => ['text' => 'Clinical note'],
+                'text' => $this->narrative(
+                    "S: {$record->subjective_notes}\nO: {$record->objective_notes}\nA: {$record->icd10_description}\nP: {$record->plan_notes}",
+                ),
+            ],
+            [
+                'title' => 'Pemeriksaan Penunjang dan Persetujuan',
+                'code' => ['text' => 'Supporting information'],
+                'entry' => array_map(fn (string $reference): array => [
+                    'reference' => $reference,
+                ], $consentRefs),
+                'text' => $this->narrative(
+                    "Penunjang: {$record->supporting_exam_notes}\nPersetujuan: ".($record->consent_given ? 'Diberikan' : 'Tidak diberikan').'. '.$record->consent_notes,
+                ),
+            ],
+        ];
+
+        if ($referralRef !== null) {
+            $sections[] = [
+                'title' => 'Rujukan',
+                'code' => ['text' => 'ServiceRequest'],
+                'entry' => [['reference' => $referralRef]],
+                'text' => $this->narrative(
+                    ($record->referral_type === MedicalRecord::REFERRAL_INTERN ? 'Internal' : 'Eksternal')
+                    .' - '.$record->referral_target,
+                ),
+            ];
         }
 
         $compositionEntry = $this->entry($compositionRef, [
@@ -143,52 +303,13 @@ class SatuSehatFhirService
             ],
             'subject' => ['reference' => $patientRef],
             'date' => $generatedAt,
-            'author' => [['display' => $appointment->doctor_name]],
+            'author' => [[
+                'reference' => $practitionerRef,
+                'display' => $doctorName,
+            ]],
             'title' => 'Resume Medis - '.$patient->full_name,
             'custodian' => ['display' => $hospital],
-            'section' => [
-                [
-                    'title' => 'Diagnosis ICD-10',
-                    'code' => ['text' => 'Diagnosis'],
-                    'entry' => [['reference' => $conditionRef]],
-                    'text' => $this->narrative(
-                        "{$record->icd10_code} - {$record->icd10_description}",
-                    ),
-                ],
-                [
-                    'title' => 'Tindakan ICD-9',
-                    'code' => ['text' => 'Tindakan'],
-                    'text' => $this->narrative(
-                        trim(($record->icd9_code ?? '-').' - '.($record->icd9_description ?? '-')),
-                    ),
-                ],
-                [
-                    'title' => 'Obat KFA',
-                    'code' => ['text' => 'MedicationRequest'],
-                    'entry' => array_map(fn (string $reference): array => [
-                        'reference' => $reference,
-                    ], $medicationRefs),
-                    'text' => $this->narrative($record->prescriptions->map(
-                        fn ($prescription): string => trim(
-                            $prescription->medication_name.' '.$prescription->dosage.'; '.$prescription->instruction_schedule,
-                        ),
-                    )->implode("\n") ?: 'Tidak ada resep pada kunjungan ini.'),
-                ],
-                [
-                    'title' => 'Catatan SOAP',
-                    'code' => ['text' => 'Clinical note'],
-                    'text' => $this->narrative(
-                        "S: {$record->subjective_notes}\nO: {$record->objective_notes}\nA: {$record->icd10_description}\nP: {$record->plan_notes}",
-                    ),
-                ],
-                [
-                    'title' => 'Pemeriksaan Penunjang dan Persetujuan',
-                    'code' => ['text' => 'Supporting information'],
-                    'text' => $this->narrative(
-                        "Penunjang: {$record->supporting_exam_notes}\nPersetujuan: ".($record->consent_given ? 'Diberikan' : 'Tidak diberikan').'. '.$record->consent_notes,
-                    ),
-                ],
-            ],
+            'section' => $sections,
         ]);
 
         return [
@@ -198,6 +319,60 @@ class SatuSehatFhirService
             'timestamp' => $generatedAt,
             'entry' => [$compositionEntry, ...$entries],
         ];
+    }
+
+    private function consentResource(InformedConsent $consent, string $patientRef, MedicalRecord $record): array
+    {
+        $resource = [
+            'resourceType' => 'Consent',
+            'id' => Str::uuid()->toString(),
+            'status' => 'active',
+            'scope' => [
+                'coding' => [[
+                    'system' => 'http://terminology.hl7.org/CodeSystem/consentscope',
+                    'code' => 'patient-privacy',
+                    'display' => 'Privacy Consent',
+                ]],
+            ],
+            'category' => [[
+                'coding' => [[
+                    'system' => 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+                    'code' => 'IDSCL',
+                    'display' => 'information disclosure',
+                ]],
+            ]],
+            'patient' => ['reference' => $patientRef],
+            'dateTime' => $consent->created_at?->toIso8601String() ?? $record->created_at?->toIso8601String(),
+            'performer' => [[
+                'display' => $record->doctor?->full_name ?? $record->encounter?->appointment?->doctor_name,
+            ]],
+            'provision' => [
+                'type' => $consent->is_agreed ? 'permit' : 'deny',
+                'period' => [
+                    'start' => $consent->created_at?->toIso8601String(),
+                ],
+                'code' => [[
+                    'coding' => [[
+                        'system' => 'http://hl7.org/fhir/sid/icd-9-cm',
+                        'code' => $consent->procedure_icd9_code,
+                        'display' => $consent->procedure_name,
+                    ]],
+                ]],
+                'class' => [[
+                    'text' => $consent->procedure_name,
+                ]],
+            ],
+        ];
+
+        if (filled($consent->patient_signature_data)) {
+            $resource['sourceAttachment'] = [
+                'contentType' => 'image/png',
+                'title' => 'Tanda tangan elektronik persetujuan pasien',
+                'creation' => $consent->created_at?->toIso8601String(),
+            ];
+        }
+
+        return $resource;
     }
 
     private function entry(string $fullUrl, array $resource): array

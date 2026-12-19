@@ -31,6 +31,7 @@ class AuditLogController extends Controller
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $inner) use ($search): void {
                     $inner->where('target_resource', 'like', '%'.$search.'%')
+                        ->orWhere('reason', 'like', '%'.$search.'%')
                         ->orWhere('ip_address', 'like', '%'.$search.'%')
                         ->orWhereHas('user', function (Builder $userQuery) use ($search): void {
                             $userQuery->where('full_name', 'like', '%'.$search.'%')
@@ -49,6 +50,7 @@ class AuditLogController extends Controller
                 'action_type' => $log->action_type,
                 'action_label' => $this->actionLabels()[$log->action_type] ?? $log->action_type,
                 'target_resource' => $log->target_resource,
+                'reason' => $log->reason,
                 'ip_address' => $log->ip_address,
                 'created_at' => $log->created_at?->toIso8601String(),
                 'actor' => $log->user === null ? 'Sistem' : [
@@ -97,9 +99,13 @@ class AuditLogController extends Controller
             AuditLog::ACTION_CREATE_APPOINTMENT => 'Daftarkan antrean',
             AuditLog::ACTION_CALL_QUEUE => 'Panggil antrean',
             AuditLog::ACTION_CANCEL_QUEUE => 'Batalkan antrean',
+            AuditLog::ACTION_SKIP_QUEUE => 'Tandai terlewat',
+            AuditLog::ACTION_BREAK_GLASS => 'Akses darurat break-glass',
+            AuditLog::ACTION_CREATE_REFERRAL => 'Buat rujukan',
             AuditLog::ACTION_EXPORT_FHIR => 'Ekspor FHIR',
             AuditLog::ACTION_EXPORT_PDF => 'Unduh PDF resume',
             AuditLog::ACTION_DEACTIVATE_ACCOUNT => 'Nonaktifkan akun',
+            AuditLog::ACTION_ACTIVATE_STAFF => 'Aktifkan akun staf',
             AuditLog::ACTION_UPDATE_SETTINGS => 'Ubah pengaturan',
         ];
     }

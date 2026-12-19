@@ -13,7 +13,7 @@ use LogicException;
  * Audit log tidak memiliki updated_at. Guard model dan trigger SQLite
  * memastikan baris audit tidak bisa diubah atau dihapus.
  */
-#[Fillable(['user_id', 'action_type', 'target_resource', 'ip_address', 'created_at'])]
+#[Fillable(['user_id', 'action_type', 'target_resource', 'reason', 'ip_address', 'created_at'])]
 class AuditLog extends Model
 {
     /** @use HasFactory<AuditLogFactory> */
@@ -39,11 +39,19 @@ class AuditLog extends Model
 
     public const ACTION_CANCEL_QUEUE = 'CANCEL_QUEUE';
 
+    public const ACTION_SKIP_QUEUE = 'SKIP_QUEUE';
+
+    public const ACTION_BREAK_GLASS = 'BREAK_GLASS';
+
+    public const ACTION_CREATE_REFERRAL = 'CREATE_REFERRAL';
+
     public const ACTION_EXPORT_FHIR = 'EXPORT_FHIR';
 
     public const ACTION_EXPORT_PDF = 'EXPORT_PDF';
 
     public const ACTION_DEACTIVATE_ACCOUNT = 'DEACTIVATE_ACCOUNT';
+
+    public const ACTION_ACTIVATE_STAFF = 'ACTIVATE_STAFF';
 
     public const ACTION_UPDATE_SETTINGS = 'UPDATE_SETTINGS';
 

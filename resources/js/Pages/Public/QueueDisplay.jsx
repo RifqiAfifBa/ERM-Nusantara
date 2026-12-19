@@ -39,22 +39,38 @@ export default function QueueDisplay({
     const lastSpokenRef = useRef(null);
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-            setAudioSupported(false);
-
+        if (typeof window === 'undefined') {
             return undefined;
         }
 
-        const timer = window.setInterval(() => {
+        const refresh = () => {
             router.reload({
                 only: ['currentQueue', 'waitingQueues', 'stats'],
                 preserveScroll: true,
                 preserveState: true,
             });
-        }, pollIntervalMs);
+        };
+
+        if (window.Echo) {
+            const channel = window.Echo.channel('public-queue-display');
+            channel.listen('.queue.updated', refresh);
+
+            return () => {
+                channel.stopListening('.queue.updated', refresh);
+                window.Echo.leave('public-queue-display');
+            };
+        }
+
+        const timer = window.setInterval(refresh, pollIntervalMs);
 
         return () => window.clearInterval(timer);
     }, [pollIntervalMs]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+            setAudioSupported(false);
+        }
+    }, []);
 
     useEffect(() => {
         if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -215,7 +231,7 @@ export default function QueueDisplay({
                                         : 'Aktifkan suara agar panggilan dibacakan.'
                                     : 'Browser ini tidak mendukung panggilan suara.'}
                             </span>
-                            <span>Diperbarui otomatis setiap {Math.round(pollIntervalMs / 1000)} detik</span>
+                            <span>Tersinkron realtime dengan ruang dokter</span>
                         </div>
                     </section>
 

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Encounter;
+use App\Models\InformedConsent;
 use App\Models\MedicalRecord;
 use App\Models\Patient;
 use App\Models\Prescription;
@@ -20,7 +21,9 @@ class PdfAndQrTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $admin;
+    private User $doctorUser;
+
+    private Encounter $encounter;
 
     private User $patientUser;
 
@@ -32,19 +35,37 @@ class PdfAndQrTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create();
+        $this->doctorUser = User::factory()->doctor('dr. Fajar Ramadhan')->create([
+            'username' => 'dr.fajar.test',
+        ]);
         $this->patient = Patient::factory()->create(['nik' => '3171015803660001']);
         $this->patientUser = User::factory()->patient()->create([
             'nik' => $this->patient->nik,
             'full_name' => $this->patient->full_name,
         ]);
 
-        $appointment = Appointment::factory()->for($this->patient)->completed()->create();
-        $encounter = Encounter::factory()->for($appointment)->create([
-            'patient_id' => $this->patient->patient_id,
+        $appointment = Appointment::factory()->for($this->patient)->completed()->create([
+            'doctor_name' => 'dr. Fajar Ramadhan',
+            'polyclinic_name' => 'Poli Umum',
         ]);
-        $this->record = MedicalRecord::factory()->for($encounter)->create([
+        $this->encounter = Encounter::factory()->for($appointment)->create([
             'patient_id' => $this->patient->patient_id,
+            'doctor_id' => $this->doctorUser->user_id,
+        ]);
+        $this->record = MedicalRecord::factory()->for($this->encounter)->create([
+            'patient_id' => $this->patient->patient_id,
+            'doctor_id' => $this->doctorUser->user_id,
+            'doctor_signature' => 'dr. Fajar Ramadhan',
+            'referral_type' => MedicalRecord::REFERRAL_INTERN,
+            'referral_target' => 'Poli Penyakit Dalam',
+        ]);
+        InformedConsent::create([
+            'encounter_id' => $this->encounter->encounter_id,
+            'patient_id' => $this->patient->patient_id,
+            'procedure_icd9_code' => '99.21',
+            'procedure_name' => 'Injeksi antibiotik',
+            'patient_signature_data' => 'data:image/png;base64,'.base64_encode('signature-test'),
+            'is_agreed' => true,
         ]);
         Prescription::factory()->create([
             'record_id' => $this->record->record_id,
@@ -125,10 +146,10 @@ class PdfAndQrTest extends TestCase
                 ->where('qrDataUri', fn (string $value): bool => str_starts_with($value, 'data:image/svg+xml;base64,')));
     }
 
-    public function test_fhir_export_returns_bundle_and_is_audited(): void
+    public function test_doctor_can_export_fhir_with_doctor_referral_and_consent_resources(): void
     {
-        $response = $this->actingAs($this->admin)
-            ->get(route('admin.rme.fhir', $this->record));
+        $response = $this->actingAs($this->doctorUser)
+            ->get(route('dokter.rme.fhir', $this->record));
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/fhir+json; charset=UTF-8');
@@ -138,17 +159,52 @@ class PdfAndQrTest extends TestCase
         $this->assertSame('document', $bundle['type']);
         $this->assertNotEmpty($bundle['entry']);
 
-        $resources = collect($bundle['entry'])->pluck('resource.resourceType')->all();
-        $this->assertSame('Composition', $resources[0]);
-        $this->assertContains('Patient', $resources);
-        $this->assertContains('Encounter', $resources);
-        $this->assertContains('Condition', $resources);
-        $this->assertContains('MedicationRequest', $resources);
+        $resources = collect($bundle['entry'])->pluck('resource');
+        $types = $resources->pluck('resourceType')->all();
+        $this->assertSame('Composition', $types[0]);
+        $this->assertContains('Patient', $types);
+        $this->assertContains('Practitioner', $types);
+        $this->assertContains('Encounter', $types);
+        $this->assertContains('Condition', $types);
+        $this->assertContains('MedicationRequest', $types);
+        $this->assertContains('ServiceRequest', $types);
+        $this->assertContains('Consent', $types);
+
+        $practitioner = $resources->firstWhere('resourceType', 'Practitioner');
+        $this->assertSame('dr. Fajar Ramadhan', $practitioner['name'][0]['text']);
+        $this->assertSame($this->doctorUser->sip_number, $practitioner['identifier'][0]['value']);
+
+        $referral = $resources->firstWhere('resourceType', 'ServiceRequest');
+        $this->assertSame('INTERN', $referral['code']['coding'][0]['code']);
+        $this->assertSame('Poli Penyakit Dalam', $referral['code']['text']);
+
+        $consent = $resources->firstWhere('resourceType', 'Consent');
+        $this->assertSame('permit', $consent['provision']['type']);
+        $this->assertSame('99.21', $consent['provision']['code'][0]['coding'][0]['code']);
+        $this->assertArrayNotHasKey('data', $consent['sourceAttachment'] ?? []);
 
         $this->assertDatabaseHas('audit_logs', [
-            'user_id' => $this->admin->user_id,
+            'user_id' => $this->doctorUser->user_id,
             'action_type' => AuditLog::ACTION_EXPORT_FHIR,
             'target_resource' => 'record:'.$this->record->record_id,
+        ]);
+    }
+
+    public function test_doctor_cannot_export_fhir_or_pdf_of_another_doctors_record(): void
+    {
+        $otherDoctor = User::factory()->doctor('dr. Nadia Kusuma')->create();
+
+        $this->actingAs($otherDoctor)
+            ->get(route('dokter.rme.fhir', $this->record))
+            ->assertForbidden();
+
+        $this->actingAs($otherDoctor)
+            ->get(route('dokter.rme.pdf', $this->record))
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('audit_logs', [
+            'user_id' => $otherDoctor->user_id,
+            'action_type' => AuditLog::ACTION_EXPORT_FHIR,
         ]);
     }
 }

@@ -38,4 +38,20 @@ class AppointmentFactory extends Factory
             'status' => Appointment::STATUS_COMPLETED,
         ]);
     }
+
+    public function skipped(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => Appointment::STATUS_SKIPPED,
+        ]);
+    }
+
+    public function emergency(): static
+    {
+        return $this->state(fn (): array => [
+            'polyclinic_name' => 'IGD',
+            'doctor_name' => 'dr. Fajar Ramadhan',
+            'is_emergency' => true,
+        ]);
+    }
 }

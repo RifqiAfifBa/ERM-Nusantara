@@ -20,9 +20,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         if ($user instanceof User) {
-            return redirect()->route(
-                $user->isAdmin() ? 'admin.dashboard' : 'pasien.dashboard',
-            );
+            return redirect()->route($user->homeRouteName());
         }
 
         return Inertia::render('Admin/Login');
@@ -50,7 +48,7 @@ class AuthController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        if (! $user->isAdmin() || ! $user->is_password_set) {
+        if (! $user->isAdmin() || ! $user->is_active || ! $user->is_password_set) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

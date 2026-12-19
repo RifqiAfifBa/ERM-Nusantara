@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\MedicalRecord;
+use App\Support\ClinicCatalog;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdfDocument;
 use Illuminate\Support\Facades\File;
@@ -15,11 +16,14 @@ use RuntimeException;
  */
 class ResumePdfService
 {
-    public function __construct(private readonly QrCodeService $qrCodeService) {}
+    public function __construct(
+        private readonly QrCodeService $qrCodeService,
+        private readonly ClinicCatalog $catalog,
+    ) {}
 
     public function make(MedicalRecord $record): DomPdfDocument
     {
-        $record->loadMissing(['patient', 'encounter.appointment', 'prescriptions']);
+        $record->loadMissing(['patient', 'doctor', 'encounter.appointment', 'encounter.informedConsents', 'prescriptions']);
 
         $encounter = $record->encounter;
         $appointment = $encounter?->appointment;
@@ -27,6 +31,8 @@ class ResumePdfService
         if ($record->patient === null || $encounter === null || $appointment === null) {
             throw new RuntimeException('Data kunjungan tidak lengkap untuk membuat resume medis.');
         }
+
+        $doctorProfile = $this->catalog->doctorProfile($record->doctor?->full_name ?? $appointment->doctor_name);
 
         File::ensureDirectoryExists(storage_path('fonts'));
 
@@ -38,6 +44,8 @@ class ResumePdfService
             'patient' => $record->patient,
             'encounter' => $encounter,
             'appointment' => $appointment,
+            'doctorProfile' => $doctorProfile,
+            'informedConsents' => $encounter->informedConsents,
             'prescriptions' => $record->prescriptions,
             'qrDataUri' => $this->qrCodeService->dataUri(
                 $verificationUrl,

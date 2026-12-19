@@ -1,510 +1,186 @@
-Product Requirement Document (PRD): SIMRS "RME-Nusantara"
+# Product Requirement Document (PRD): SIMRS "RME-Nusantara" v1.2
 
-1. Pendahuluan & Ringkasan Eksekutif
+Dokumen ini menyelaraskan PRD lama dengan implementasi aktual aplikasi. Spesifikasi lengkap v1.2 ada di `../Product Requirement Document (PRD) v.1.2.txt`. Versi sebelum v1.2 hanya memiliki dua peran (ADMIN, PASIEN) dan memberi akses RME kepada admin; hal itu sudah tidak berlaku.
 
-1.1 Latar Belakang & Visi Produk
+## 1. Pendahuluan & Ringkasan Eksekutif
+
+### 1.1 Latar Belakang & Visi Produk
+
+RME-Nusantara adalah platform SIMRS web ber-aksesibilitas tinggi (cross-generational design) yang menyederhanakan alur menjadi tiga peran: Admin/Staf, Dokter, dan Pasien/Keluarga. Dokter berfokus pada keputusan klinis, pengisian RME/SOAP, E-Resep, informed consent, rujukan, dan tanda tangan elektronik. Staf mengelola pendaftaran, antrean fisik, reset akun, manajemen pengguna, dan audit read-only tanpa mengakses data diagnosis. Pasien memantau antrean, melihat riwayat, mengunduh resume PDF, dan menampilkan paspor QR.
+
+Seluruh antarmuka 100% responsif untuk mobile, tablet, dan desktop, dengan ukuran font hingga 200% dan target sentuh minimal 48–60 px untuk lansia serta remaja pembantu keluarga.
 
-Sistem Informasi Manajemen Rumah Sakit (SIMRS) "RME-Nusantara" dirancang sebagai platform manajemen pelayanan kesehatan berbasis web yang ultra-sederhana, berkinerja tinggi, dan ber-aksesibilitas tinggi (cross-generational design). Produk ini memangkas kompleksitas sistem SIMRS konvensional yang rumit menjadi arsitektur yang fokus pada dua fungsi krusial: pencatatan Rekam Medis Elektronik (RME) terstruktur oleh staf medis serta akses riwayat kesehatan dan cetak resume medis mandiri oleh pasien atau keluarganya.
+### 1.2 Kepatuhan Regulasi
 
-Visi utama RME-Nusantara adalah menjembatani aksesibilitas teknologi antar-generasi. Sistem ini dibangun khusus agar dapat dioperasikan secara intuitif oleh anak-anak atau remaja usia 12–14 tahun yang membantu keluarganya, lansia usia 60–70 tahun yang membutuhkan navigasi jelas dan huruf berukuran besar, hingga staf RS yang membutuhkan throughput tinggi. Seluruh antarmuka dirancang 100% responsif lintas perangkat (Mobile, Tablet, dan Desktop) untuk memberikan pengalaman penggunaan yang optimal pada segala ukuran layar.
+- **Permenkes 24/2022**: 10 bidang data medis wajib, kerahasiaan data medis, resume medis satu halaman, dan informed consent.
+- **UU 27/2022 (UU PDP)**: RBAC tiga peran, least privilege, dan audit trail INSERT-only.
+- **UU ITE**: Tanda Tangan Elektronik dokter berbasis SIP/STR yang ditampilkan pada RME, PDF, dan halaman verifikasi.
+- **SatuSehat Kemenkes (HL7 FHIR R4)**: Bundle dokumen berisi Patient, Practitioner, Encounter, Condition, MedicationRequest, ServiceRequest, Consent, AllergyIntolerance, dan Composition.
+
+## 2. Arsitektur Sistem & Stack Teknologi
 
-1.2 Kepatuhan Regulasi & Standar Kesehatan Digital
-
-RME-Nusantara dirancang dengan kepatuhan penuh terhadap regulasi kesehatan dan pelindungan data nasional:
-
-* Permenkes No. 24 Tahun 2022 tentang Rekam Medis Elektronik: Mengimplementasikan 10 bidang data medis wajib (Pasal 26), kerahasiaan data medis (Pasal 39–45), serta penerbitan Resume Medis 1-Halaman ringkas.
-* UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP): Menerapkan mekanisme enkripsi data sensitif (ePHI), kontrol akses ketat berbasis peran (RBAC), serta pencatatan jejak audit (Audit Trail) imutabel bertipe INSERT-Only.
-* Interoperabilitas SatuSehat Kemenkes (HL7 FHIR): Menyediakan pemetaan payload data klinis lokal ke format standar HL7 FHIR Resource (Patient, Encounter, Condition, MedicationRequest, Composition).
-
-2. Arsitektur Sistem & Stack Teknologi
-
-RME-Nusantara mengusung arsitektur Single Page Application (SPA) berbasis server yang modern, ringan, dan efisien. Seluruh teknologi yang dipilih bertujuan meminimalkan beban infrastruktur (zero-footprint) tanpa mengorbankan keamanan dan kecepatan respons antarmuka.
-
-2.1 Ringkasan Stack Teknologi
-
-* Backend Framework: Laravel (PHP 8.2+) — Bertindak sebagai mesin Model-View-Controller (MVC), mengelola routing, otentikasi terenkripsi, middleware RBAC, dan integrasi ORM.
-* Database Engine: SQLite 3 (database/database.sqlite) — Basis data relasional berbasis berkas tunggal (file-based database) yang sangat cepat, bebas pemeliharaan server terpisah, dan ideal untuk operasional klinik/RS tingkat pratama hingga madya.
-* Frontend Adapter: Inertia.js — Menghubungkan Controller Laravel secara langsung dengan komponen React tanpa perlu mengelola REST API terpisah atau token CORS/JWT yang kompleks.
-* Frontend UI & Motion: React.js 18, Tailwind CSS 3, dan Framer Motion 10 — Mengolah tampilan antarmuka dinamis, animasi liquid glass, dan mikro-interaksi responsif.
-* Modul Engine Cetak PDF: DomPDF / Browsershot (barryvdh/laravel-dompdf) — Menggenerasi dokumen cetak PDF Resume Medis 1-Halaman secara instan langsung dari kueri SQLite terbaru.
-
-2.2 Strategi Responsivitas Multi-Perangkat (Adaptive Front-End Architecture)
-
-Antarmuka RME-Nusantara menerapkan prinsip Mobile-First Responsive Design menggunakan utility class Tailwind CSS (sm: 640px, md: 768px, lg: 1024px, xl: 1280px). Strategi layout disesuaikan secara khusus untuk 3 kategori perangkat:
-
-1. Perangkat Mobile / Smartphone (360px – 640px): Layout 1-kolom terpisah (stacked), navigasi melayang di bagian bawah (SIMRSLiquidNavbar), target sentuh ekstra besar (minimal 48px–60px), modal dalam bentuk bottom sheet / drawer, dan transformasi tabel data menjadi kartu informasi yang dapat di-swipe.
-2. Perangkat Tablet / Tab (641px – 1024px): Layout 2-kolom terpisah (split-pane view) untuk efisiensi operasional dokter di klinik. Sisi kiri menampilkan antrean pasien secara visual, dan sisi kanan menampilkan form pengisian SOAP atau preview resume medis.
-3. Perangkat Desktop / Workstation (1025px+): Layout multi-pane 3-kolom penuh, persisten sidebar/top navigation header, tabel data antrean padat informasi (dense data table), form SOAP side-by-side workspace, serta dukungan keyboard shortcuts (Ctrl+S simpan RME, Alt+N panggil antrean berikutnya).
-
-3. Manajemen Peran & Hak Akses (Role-Based Access Control / RBAC)
-
-Sistem menyederhanakan hierarki pengguna menjadi 2 Peran (Roles) Utama: ADMIN (staf internal RS) dan PASIEN (pengguna publik/keluarga).
-
-3.1 Matriks Pembagian Peran & Hak Akses
-
-Fitur & Modul Sistem	Role: ADMIN (Internal RS)	Role: PASIEN (Publik/Keluarga)	Aturan Aksesibilitas & Keamanan
-Login Sistem	Username + Password (Bcrypt)	NIK (16 Digit) + Password Mandiri	Admin via /admin/login; Pasien via /pasien/login.
-Aktivasi & Reset Password	Akses tombol [Reset Password]	Form NIK + Tgl Lahir (jika direset)	Admin membuka akses; Pasien menyetel kata sandi baru.
-Pendaftaran Pasien & Antrean	Tambah Pasien & Terbitkan Antrean	Lihat Tiket Antrean Aktif (Read-Only)	Opsi A: Pendaftaran otomatis oleh Admin saat pasien tiba.
-Panggilan Antrean Suara	Tombol [Panggil Berikutnya]	Dengar Panggilan di TV / Layar HP	Menggerakkan status antrean: WAITING ➔ IN_PROGRESS.
-Pengisian RME (SOAP)	Full Access (Create & Edit/UPDATE)	No Access (Dilarang membuka form)	Input 10 field wajib Permenkes 24/2022.
-Visual Timeline Riwayat Medis	Read-Only (Semua Pasien)	Read-Only (Hanya Diri/Keluarga)	Menampilkan riwayat klinis ber-ikon visual.
-Cetak PDF & Paspor QR	Pratinjau & Cetak untuk Pasien	Unduh PDF & Tampilkan Kode QR	PDF digenerasi secara dinamis dari SQLite terbaru.
-Audit Log Transaction	Read-Only (Admin/Supervisor)	No Access	Merekam log imutabel bertipe INSERT-Only.
-
-4. Spesifikasi Halaman & Alur Kerja Terperinci (Workflow & Device Responsiveness)
-
-4.1 Modul Role ADMIN (Pintu Masuk: /admin/login)
-
-Halaman A.1: Login Admin Internal (/admin/login)
-
-* Kredensial Pengujian (Testing Setup): username: admin, password: admin.
-* Komponen UI: Input Username, Input Password, Tombol [ 🔑 Masuk Dashboard Admin ].
-* Workflow:
-  1. Admin memasukkan kredensial.
-  2. Laravel mengeksekusi validasi Auth::attempt().
-  3. Jika sukses, sesi diotorisasi untuk role ADMIN dan pengguna diarahkan ke Dashboard. Jika gagal, tampilkan pesan error kontras tinggi.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Card form login memenuhi 90% lebar viewport, tombol berukuran penuh (full-width 52px height) agar mudah ditekan ibu jari.
-  * Tablet: Form login berpusat di tengah layar (centered modal) dengan latar belakang ilustrasi medis halus.
-  * Desktop: Layout split-screen 2-kolom: kolom kiri menampilkan branding medis RME-Nusantara, kolom kanan menampilkan form login admin terenkripsi.
-
-Halaman A.2: Dashboard Utama & Manajemen Antrean (/admin/dashboard)
-
-* Komponen UI: Header Staf, 3 Kartu Statistik (Total Pasien, Antrean Aktif, RME Selesai), Indikator Koneksi SQLite, Tabel Antrean Dinamis, Tombol [ ➕ Pendaftaran Pasien Baru ], Tombol [ 🔊 Panggil Antrean Berikutnya ], Tombol [ 🩺 Buka Form RME ], dan Tombol [ 🔓 Reset Password Pasien ].
-* Workflow:
-  1. Menampilkan daftar antrean hari ini berdasarkan tabel appointments.
-  2. Saat tombol [Panggil Antrean] ditekan, status antrean di SQLite diperbarui menjadi IN_PROGRESS dan pemanggilan suara Text-to-Speech diaktifkan di layar TV publik.
-  3. Baris antrean yang telah selesai periksa memudar (Slide & Vanish) secara otomatis.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: 3 Kartu Statistik ditampilkan dalam format carousel horizontal yang dapat di-swipe. Tabel antrean bertransformasi menjadi tumpukan kartu pasien (card view) yang dilengkapi tombol aksi langsung. Navigasi bawah menggunakan SIMRSLiquidNavbar.
-  * Tablet: Layout 2-kolom split-screen: kolom kiri menampilkan daftar antrean pasien aktif, kolom kanan menampilkan ringkasan detail pasien terpilih.
-  * Desktop: Dashboard 3-kolom penuh dengan tabel data interaktif (dense data table), pencarian cepat keyboard, dan persisten top header control.
-
-Halaman A.3: Modal Pop-Up Pendaftaran Pasien Baru (Opsi A)
-
-* Komponen UI: Input NIK (16 digit), Field Nama Lengkap, Tanggal Lahir, No. HP WhatsApp, Dropdown Poliklinik & Dokter Tujuan, Tombol [ 💾 Daftarkan & Terbitkan Antrean ].
-* Workflow:
-  1. Admin mengetik NIK. Sistem melakukan pencarian auto-complete pada tabel patients.
-  2. Jika NIK terdaftar, data diri terisi otomatis. Jika NIK baru, Admin menginput data identitas dasar.
-  3. Saat disimpan, SQLite menyimpan data pasien baru dan menghitung urutan antrean (COUNT + 1).
-  4. Baris antrean baru tersimpan dengan status WAITING dan tiket otomatis terbit di layar pasien.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Muncul sebagai Bottom Sheet Drawer yang bergeser dari bawah ke atas dengan area drag handle, mempermudah pengisian satu tangan oleh petugas.
-  * Tablet & Desktop: Pop-up modal berpusat di tengah (centered modal dialog) dengan overlay latar belakang buram (backdrop blur).
-
-Halaman A.4: Formulir Rekam Medis Elektronik (RME - SOAP) (/admin/rme/{id})
-
-* Komponen UI: Header Pasien & Badge Peringatan Alergi Obat, Input Subjektif (keluhan), Input Objektif (TD, Suhu, Nadi, Respirasi), Searchbox Asesmen (Auto-complete Kode ICD-10), Input Plan (Resep KFA & Tindakan), Tombol [ 🔒 Simpan & Enkripsi RME ].
-* Workflow:
-  1. Dokter mengisi formulir SOAP terstruktur.
-  2. Saat tombol [Simpan & Enkripsi RME] ditekan, data disimpan ke tabel medical_records dan prescriptions.
-  3. Status antrean pasien diperbarui menjadi COMPLETED.
-  4. Sistem menyisipkan 1 baris catatan imutabel ke tabel audit_logs (Action: CREATE_RME).
-  5. Dokumen PDF Resume Medis pasien seketika siap diakses di Portal Pasien.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Form SOAP terbagi menjadi tab bertahap (Step-by-Step Accordion): Tab S ➔ Tab O ➔ Tab A ➔ Tab P, sehingga dokter dapat mengisi dari tablet kecil atau smartphone tanpa perlu menggeser layar yang terlalu panjang.
-  * Tablet: Grid 2x2 terstruktur untuk bidang S, O, A, dan P dengan area input touch-friendly.
-  * Desktop: Workspace side-by-side penuh: panel kiri menampilkan riwayat medis terdahulu pasien, panel kanan menampilkan form input SOAP aktif dengan dukungan shortcut Ctrl+S.
-
-Halaman A.5: Halaman Edit RME & Audit Log (/admin/rme/edit/{record_id})
-
-* Komponen UI: Form Edit RME (terisi data lama), Tombol [ ✏️ Simpan Perubahan Data (UPDATE) ], Tabel Audit Log Imutabel.
-* Workflow:
-  1. Admin/Dokter membuka berkas RME lama yang perlu diperbaiki.
-  2. Dokter mengubah data pada form tanpa mengubah Primary Key (record_id).
-  3. Kueri UPDATE medical_records SET ... WHERE record_id = X dieksekusi.
-  4. Baris audit log baru tercatat di audit_logs (Action: UPDATE_RME). Kunjungan pasien kini menggunakan data hasil revisi terbaru.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Form edit ditampilkan secara stacked, dengan tabel audit log yang tersembunyi dalam collapsible accordion.
-  * Tablet & Desktop: Split view: Form edit di sisi kiri dan timeline riwayat perubahan audit log di sisi kanan.
-
-Fitur A.6: Modal Reset Password Pasien
-
-* Komponen UI: Pop-up konfirmasi reset akun pasien, Tombol [ Ya, Reset Password ].
-* Workflow:
-  1. Pasien melapor lupa password di loket RS. Admin memverifikasi identitas fisik e-KTP.
-  2. Admin menekan tombol [Reset Password].
-  3. SQLite mengeksekusi UPDATE users SET password_hash = NULL, is_password_set = 0 WHERE nik = '...'.
-  4. Pasien dapat menyetel password baru dari HP via menu Aktivasi Akun di Portal Pasien.
-
-4.2 Modul Role PASIEN (Pintu Masuk: /pasien/login)
-
-Halaman P.1: Portal Login Pasien (/pasien/login)
-
-* Komponen UI: Input NIK e-KTP (16 Digit), Input Password Mandiri, Tombol [ 🔐 Masuk Portal Pasien ], Link [ 🔑 Pertama Kali Berobat / Lupa Password? Klik Di Sini ].
-* Workflow:
-  1. Pasien menginput NIK dan Password.
-  2. SQLite memverifikasi kredensial. Jika valid dan is_password_set = 1, arahkan ke Dashboard Pasien.
-  3. Jika is_password_set = 0 (akun baru atau habis direset Admin), alihkan ke Halaman Aktivasi (P.2).
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Dioptimalkan untuk layar ponsel: keypad angka otomatis terbuka (numeric keypad trigger) saat input NIK disentuh. Tombol login berukuran 60px height agar mudah diklik lansia.
-  * Tablet & Desktop: Layout terpusat (centered container) dengan opsi penyesuaian kontras visual tinggi.
-
-Halaman P.2: Aktivasi Akun & Setting Password Mandiri (/pasien/aktivasi)
-
-* Komponen UI: Input NIK (16 Digit), Input Tanggal Lahir (DD/MM/YYYY), Tombol [ 🔍 Verifikasi Data Saya ], Form Password Baru & Konfirmasi Password, Tombol [ 💾 Simpan Password & Aktifkan Akun ].
-* Workflow:
-  1. Pasien memasukkan NIK dan Tanggal Lahir.
-  2. Sistem mencocokkan data ke tabel patients dan memastikan is_password_set = 0.
-  3. Jika valid, form password terbuka. Pasien menginput kata sandi barunya.
-  4. Password dienkripsi menggunakan Bcrypt hash dan disimpan ke SQLite (UPDATE users SET is_password_set = 1). Pasien otomatis masuk ke Dashboard.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Form bertahap 2-langkah (2-Step Stepper) untuk mencegah kesalahan input pada layar kecil.
-  * Tablet & Desktop: Single-page form terpadu dengan petunjuk keamanan kata sandi visual.
-
-Halaman P.3: Dashboard Pasien & Tiket Aktif (/pasien/dashboard)
-
-* Komponen UI: Sakelar Ukuran Font ([A] [A+] [A++]), Kartu Identitas & Badge Warning Alergi Obat, Kartu Tiket Antrean Raksasa (A-05), Visual Timeline Riwayat Berobat, Tombol Raksasa [ 📥 Cetak PDF Resume Medis ], Tombol [ 📱 Tampilkan Paspor QR Medis ].
-* Workflow:
-  1. Menampilkan status antrean aktif pasien secara real-time.
-  2. Garis waktu riwayat berobat menyajikan ringkasan diagnosis ICD-10 dan etiket obat bergambar (☀️ Pagi, 🌙 Malam).
-  3. Pasien dapat mengubah ukuran huruf hingga 200% demi kenyamanan penglihatan lansia.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: Tiket antrean nomor raksasa berada di posisi paling atas layar, diikuti 2 tombol aksi utama berukuran 60px. Navigasi bawah menggunakan SIMRSLiquidNavbar mengapung.
-  * Tablet: Grid 2-kolom: kolom kiri menampilkan tiket antrean dan profil, kolom kanan menampilkan timeline riwayat berobat.
-  * Desktop: Widescreen layout dengan sidebar profil pasien dan panel utama riwayat medis berformat expandable cards.
-
-Halaman P.4: Pratinjau & Cetak PDF Resume Medis (/pasien/pdf-preview)
-
-* Komponen UI: Area Pratinjau Dokumentasi RME 1-Halaman, Tombol [ 🖨️ Cetak / Unduh PDF ].
-* Workflow:
-  1. Sistem membaca kueri SELECT * FROM medical_records paling segar dari SQLite.
-  2. DomPDF menggenerasi dokumen PDF berstandar Permenkes 24/2022.
-  3. Browser memicu dialog cetak/unduh PDF ke perangkat pengguna.
-* Adaptasi Responsif Lintas Perangkat:
-  * Mobile: PDF ditampilkan dalam viewer yang dapat di-pinch-to-zoom dengan sticky bottom bar untuk tombol unduh PDF.
-  * Tablet & Desktop: Full-screen PDF viewer terintegrasi dengan tombol cetak langsung ke printer lokal.
-
-5. Desain Sistem Basis Data (SQLite DDL & Data Modeling)
-
-Struktur tabel dalam basis data SQLite (database/database.sqlite) dirancang secara relasional dengan integritas data yang ketat.
-
--- 1. TABEL USERS (Otentikasi & RBAC 2 Role)
-CREATE TABLE users (
-    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nik VARCHAR(16) UNIQUE,
-    username VARCHAR(50) UNIQUE,
-    password_hash VARCHAR(255),
-    full_name VARCHAR(100) NOT NULL,
-    role VARCHAR(10) CHECK(role IN ('ADMIN', 'PASIEN')) NOT NULL,
-    is_password_set INTEGER DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- 2. TABEL PATIENTS (Identitas Demografi Pasien)
-CREATE TABLE patients (
-    patient_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nik VARCHAR(16) UNIQUE NOT NULL,
-    full_name VARCHAR(100) NOT NULL,
-    birth_date DATE NOT NULL,
-    phone_number VARCHAR(20),
-    allergy_notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- 3. TABEL APPOINTMENTS (Manajemen Antrean Kunjungan)
-CREATE TABLE appointments (
-    appointment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    patient_id INTEGER NOT NULL,
-    queue_number VARCHAR(10) NOT NULL,
-    polyclinic_name VARCHAR(50) NOT NULL,
-    doctor_name VARCHAR(100) NOT NULL,
-    status VARCHAR(15) CHECK(status IN ('WAITING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')) DEFAULT 'WAITING',
-    visit_date DATE NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
-);
-
--- 4. TABEL ENCOUNTERS (Episode Pemeriksaan Fisik / TTV)
-CREATE TABLE encounters (
-    encounter_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    appointment_id INTEGER NOT NULL,
-    patient_id INTEGER NOT NULL,
-    systolic_bp INTEGER,
-    diastolic_bp INTEGER,
-    temperature NUMERIC(4,1),
-    pulse_rate INTEGER,
-    respiratory_rate INTEGER,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id),
-    FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
-);
-
--- 5. TABEL MEDICAL_RECORDS (Isi Catatan Rekam Medis / SOAP)
-CREATE TABLE medical_records (
-    record_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    encounter_id INTEGER NOT NULL,
-    patient_id INTEGER NOT NULL,
-    subjective_notes TEXT NOT NULL,
-    objective_notes TEXT NOT NULL,
-    icd10_code VARCHAR(10) NOT NULL,
-    icd10_description VARCHAR(255) NOT NULL,
-    plan_notes TEXT NOT NULL,
-    doctor_signature VARCHAR(255),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (encounter_id) REFERENCES encounters(encounter_id),
-    FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
-);
-
--- 6. TABEL PRESCRIPTIONS (Resep Elektronik / E-Prescribing)
-CREATE TABLE prescriptions (
-    prescription_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    record_id INTEGER NOT NULL,
-    medication_kfa_code VARCHAR(50) NOT NULL,
-    medication_name VARCHAR(100) NOT NULL,
-    dosage VARCHAR(50) NOT NULL,
-    instruction_schedule VARCHAR(50) NOT NULL, -- Pagi / Siang / Malam
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (record_id) REFERENCES medical_records(record_id)
-);
-
--- 7. TABEL AUDIT_LOGS (Jejak Keamanan Imutabel INSERT-Only)
-CREATE TABLE audit_logs (
-    log_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    action_type VARCHAR(50) NOT NULL, -- CREATE_RME, UPDATE_RME, RESET_PASSWORD
-    target_resource VARCHAR(100) NOT NULL,
-    ip_address VARCHAR(45) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(user_id)
-);
-
-
-6. Sistem Desain UI/UX & Aksesibilitas (Design System & Typography)
-
-6.1 Palet 4 Warna Utama & Aturan Distribusi 40-30-20-10
-
-Sistem desain menggunakan kombinasi 4 warna medis teruji yang mematuhi standar aksesibilitas WCAG 2.1 Level AA/AAA serta aman bagi penderita gangguan penglihatan warna (Color Vision Deficiency / CVD).
-
- ┌────────────────────────────────────────────────────────────────────────────────────────┐
- │                              PALET 4 WARNA UTAMA SIMRS                                 │
- ├─────────────────────────┬────────────────────────┬───────────────────┬─────────────────┤
- │  40% Latar Canvas       │  30% Warna Aksi Utama  │  20% Struktur UI  │ 10% Teks Penegas│
- │  Off-White Slate        │  Deep Clinical Blue    │  Hygiene Teal     │ Slate Dark      │
- │  (#F8FAFC)              │  (#005A9C)             │  (#008B8B)        │ (#0F172A)       │
- └─────────────────────────┴────────────────────────┴───────────────────┴─────────────────┘
-
-
-Detail Spesifikasi Distribusi Warna:
-
-1. Off-White Canvas (#F8FAFC — 40%): Latar belakang utama aplikasi web. Lembut di mata lansia dan mencegah kelelahan penglihatan (visual fatigue).
-2. Deep Clinical Blue (#005A9C — 30%): Warna aksi utama (Primary Action). Digunakan untuk header navigasi, tombol [Simpan RME], [Panggil Antrean], [Cetak PDF], dan kartu tiket antrean. Rasio kontras 7.4:1 terhadap latar putih (Lolos WCAG AAA).
-3. Hygiene Teal (#008B8B — 20%): Warna struktur visual sekunder. Digunakan untuk sub-header, tab navigasi aktif, garis waktu timeline, dan bingkai modul. Bebas dari konflik Deuteranopia (buta warna hijau).
-4. Slate Dark (#0F172A — 10%): Warna tipografi utama dan penegas. Digunakan untuk teks rekam medis, judul (H1/H2), dan nomor antrean raksasa. Rasio kontras 15.8:1 terhadap #F8FAFC (WCAG AAA tertinggi).
-5. Sub-Aksen Status (<5%):
-  * Amber Warning (#D97706): Digunakan untuk badge peringatan alergi obat dan indikator status DIPANGGIL. Dikombinasikan dengan ikon segitiga peringatan ⚠️.
-  * Forest Green (#15803D): Digunakan untuk indikator status SELESAI dan ikon centang ✓.
-
-6.2 Sistem Tipografi & Hirarki Font
-
-Pilihan Font Utama: Plus Jakarta Sans (Google Fonts)
-
-* Karakteristik: Font sans-serif modern dengan x-height tinggi, bentuk aperture terbuka, dan kejelasan huruf mutlak untuk membaca layar digital.
-* Font Sekunder (Alternatif): Inter & Open Sans (pilihan pendukung untuk keterbacaan angka medis tabular).
-
-Skala Hirarki Ukuran Font (Font Hierarchy Scale):
-
-* Nomor Antrean Raksasa: 72px – 96px (Extra Bold)
-* Judul Utama Halaman (H1): 28px – 32px (Bold)
-* Sub-Judul & Label Kartu (H2/H3): 20px – 24px (Semi-Bold)
-* Teks Utama / Isi RME (Body Text): 16px – 18px (Regular/Medium — Tidak diizinkan di bawah 16px demi kenyamanan lansia)
-* Label Input & Tombol Aksi: 16px (Bold — Height Tombol Minimal 50px)
-* Teks Keterangan Kecil (Caption): 14px (Ukuran terkecil sistem)
-
-6.3 Ergonomi Sentuh & Spesifikasi Breakpoint Layar
-
-1. Ukuran Area Sentuh Minimum (Touch Target Ergonomics):
-  * Navigasi Umum & Form: Minimal 48px x 48px untuk mencegah mis-click pada smartphone.
-  * Tombol Aksi Utama Pasien/Lansia: Minimal 60px height dengan padding luas dan font 18px bold.
-2. Transformasi Komponen per Viewport:
-  * Data Table ➔ Responsive Card Stack: Pada layar < 768px, tabel antrean bertransformasi menjadi kartu individual yang ringkas.
-  * Navbar Floating Dock: Komponen SIMRSLiquidNavbar memuat posisi terapung di bawah layar pada Mobile dan Tablet, serta bergeser menjadi top bar / side dock pada Desktop.
-
-7. Spesifikasi Komponen Interaktif & Mikro-Animasi
-
-7.1 Komponen Button Mikro-Animasi (DrawOutlineButton)
-
-Komponen tombol interaktif berbasis React dan Tailwind CSS yang menampilkan efek animasi garis tepi (border draw) saat kursor berada di atasnya (hover).
-
-import React from "react";
-
-export const DrawOutlineButton = ({ children, variant = "primary", className = "", ...rest }) => {
-  const colorStyles = {
-    primary: { text: "text-[#005A9C] hover:text-[#003B66]", border: "bg-[#005A9C]", bgHover: "hover:bg-[#005A9C]/5" },
-    secondary: { text: "text-[#008B8B] hover:text-[#005F5F]", border: "bg-[#008B8B]", bgHover: "hover:bg-[#008B8B]/5" },
-    danger: { text: "text-[#D97706] hover:text-[#B45309]", border: "bg-[#D97706]", bgHover: "hover:bg-[#D97706]/5" },
-  };
-  const currentStyle = colorStyles[variant] || colorStyles.primary;
-
-  return (
-    <button
-      {...rest}
-      className={`group relative px-6 py-3 font-semibold text-base transition-colors duration-[400ms] ${currentStyle.text} ${currentStyle.bgHover} rounded-sm focus:outline-none focus:ring-2 focus:ring-offset-2 ${className}`}
-    >
-      <span className="relative z-10 flex items-center justify-center gap-2">{children}</span>
-      <span className={`absolute left-0 top-0 h-[2px] w-0 ${currentStyle.border} transition-all duration-100 group-hover:w-full`} />
-      <span className={`absolute right-0 top-0 h-0 w-[2px] ${currentStyle.border} transition-all delay-100 duration-100 group-hover:h-full`} />
-      <span className={`absolute bottom-0 right-0 h-[2px] w-0 ${currentStyle.border} transition-all delay-200 duration-100 group-hover:w-full`} />
-      <span className={`absolute left-0 bottom-0 h-0 w-[2px] ${currentStyle.border} transition-all delay-300 duration-100 group-hover:h-full`} />
-    </button>
-  );
-};
-
-
-7.2 Komponen Loading Screen iOS Pointer (SIMRSLoadingScreen)
-
-Komponen pemuat layar interaktif berbasis Framer Motion yang mengadopsi efek animasi iOS Pointer Magnetic Snap dengan penanda status pemrosesan SQLite dan enkripsi data.
-
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-
-const LOADING_STEPS = [
-  { id: 1, text: "Menghubungkan ke Basis Data SQLite (simrs.db)...", icon: "🗄️" },
-  { id: 2, text: "Memverifikasi Hak Akses & NIK Pasien...", icon: "🔐" },
-  { id: 3, text: "Memuat Struktur Rekam Medis (Permenkes 24/2022)...", icon: "📋" },
-  { id: 4, text: "Mengenkripsi Data Klinis (AES-256)...", icon: "🛡️" },
-  { id: 5, text: "Menyiapkan Antarmuka RME-Nusantara...", icon: "🏥" },
-];
-
-export const SIMRSLoadingScreen = ({ onComplete }) => {
-  const [progress, setProgress] = useState(0);
-  const [stepIndex, setStepIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(timer);
-          if (onComplete) onComplete();
-          return 100;
-        }
-        return prev + 1;
-      });
-    }, 40);
-    return () => clearInterval(timer);
-  }, [onComplete]);
-
-  useEffect(() => {
-    const stepDuration = 100 / LOADING_STEPS.length;
-    setStepIndex(Math.min(Math.floor(progress / stepDuration), LOADING_STEPS.length - 1));
-  }, [progress]);
-
-  const currentStep = LOADING_STEPS[stepIndex];
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F8FAFC] p-6 select-none overflow-hidden">
-      <div className="relative z-10 flex flex-col items-center max-w-md w-full text-center">
-        <div className="relative flex items-center justify-center w-32 h-32 mb-8">
-          <motion.div className="absolute inset-0 rounded-full border-2 border-dashed border-[#008B8B]/40" animate={{ rotate: 360 }} transition={{ duration: 12, repeat: Infinity, ease: "linear" }} />
-          <motion.div className="absolute inset-2 rounded-full border-4 border-[#005A9C]/20" animate={{ scale: [1, 1.08, 1], opacity: [0.6, 1, 0.6] }} transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }} />
-          <svg className="w-24 h-24 transform -rotate-90">
-            <circle cx="48" cy="48" r="38" stroke="#E2E8F0" strokeWidth="6" fill="transparent" />
-            <motion.circle cx="48" cy="48" r="38" stroke="#005A9C" strokeWidth="6" strokeDasharray="238.76" strokeDashoffset={238.76 - (238.76 * progress) / 100} strokeLinecap="round" fill="transparent" />
-          </svg>
-          <motion.div key={currentStep.id} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="absolute inset-0 flex items-center justify-center text-3xl">
-            {currentStep.icon}
-          </motion.div>
-        </div>
-        <h2 className="text-2xl font-bold text-[#0F172A] tracking-tight mb-1">SIMRS RME-Nusantara</h2>
-        <p className="text-xs font-semibold text-[#008B8B] tracking-widest uppercase mb-6">Sistem Informasi Manajemen Rumah Sakit</p>
-        <div className="h-12 flex items-center justify-center mb-6">
-          <AnimatePresence mode="wait">
-            <motion.p key={currentStep.id} initial={{ y: 15, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -15, opacity: 0 }} className="text-sm font-medium text-[#0F172A]/80">
-              {currentStep.text}
-            </motion.p>
-          </AnimatePresence>
-        </div>
-        <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden mb-3">
-          <motion.div className="h-full bg-gradient-to-r from-[#008B8B] to-[#005A9C]" style={{ width: `${progress}%` }} />
-        </div>
-        <div className="flex justify-between w-full text-xs font-semibold text-[#0F172A]/60">
-          <span>Memuat Sistem...</span>
-          <span className="text-[#005A9C] font-bold">{progress}%</span>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-
-7.3 Komponen Navigation Bar Kaca Cair (SIMRSLiquidNavbar)
-
-Komponen bilah navigasi terapung (floating bottom dock) berbasis efek kaca transparan (glassmorphism) dengan indikator tetesan air aktif yang dinamis.
-
-import React, { useState } from "react";
-import { motion } from "framer-motion";
-
-const ADMIN_NAV = [
-  { id: "dashboard", label: "Antrean & Dash", icon: "📋" },
-  { id: "input_pasien", label: "Tambah Pasien", icon: "👤➕" },
-  { id: "rme_soap", label: "Form RME (SOAP)", icon: "🩺" },
-  { id: "audit_log", label: "Audit Log", icon: "🛡️" },
-  { id: "settings", label: "Pengaturan", icon: "⚙️" },
-];
-
-const PASIEN_NAV = [
-  { id: "tiket", label: "Tiket Antrean", icon: "🎫" },
-  { id: "timeline", label: "Riwayat Medis", icon: "📜" },
-  { id: "paspor_qr", label: "Paspor QR", icon: "📱" },
-  { id: "download_pdf", label: "Unduh PDF", icon: "📥" },
-  { id: "profil", label: "Profil Saya", icon: "👤" },
-];
-
-export const SIMRSLiquidNavbar = ({ role = "ADMIN", onSelectTab }) => {
-  const items = role === "ADMIN" ? ADMIN_NAV : PASIEN_NAV;
-  const [activeTab, setActiveTab] = useState(0);
-
-  return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 select-none">
-      <nav className="relative flex items-center gap-1 px-3 py-2 rounded-full bg-[#F8FAFC]/70 backdrop-blur-xl border border-white/60 shadow-lg shadow-[#005A9C]/10">
-        <div className="absolute inset-0 rounded-full border border-[#008B8B]/20 pointer-events-none" />
-        {items.map((item, index) => {
-          const isActive = activeTab === index;
-          return (
-            <button
-              key={item.id}
-              onClick={() => { setActiveTab(index); if (onSelectTab) onSelectTab(item.id); }}
-              className="relative flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold transition-colors duration-300 outline-none"
-            >
-              {isActive && (
-                <motion.div
-                  layoutId="liquidActiveDrop"
-                  className="absolute inset-0 rounded-full bg-gradient-to-r from-[#005A9C] to-[#008B8B] shadow-md shadow-[#005A9C]/30"
-                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                />
-              )}
-              <span className={`relative z-10 text-lg ${isActive ? "scale-110" : ""}`}>{item.icon}</span>
-              <span className={`relative z-10 text-xs md:text-sm ${isActive ? "text-white font-bold" : "text-[#0F172A]/80 font-medium"}`}>
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-    </div>
-  );
-};
-
-
-8. Kepatuhan Regulasi, Keamanan Data, & Log Audit
-
-8.1 Implementasi Permenkes No. 24 Tahun 2022
-
-1. Perekaman 10 Field Data Medis Wajib: Formulir RME mewajibkan pengisian data identitas pasien, tanda vital (TTV), anamnesis, diagnosis ICD-10, tindakan ICD-9, serta E-Resep KFA.
-2. Penerbitan Resume Medis 1-Halaman: Modul PDF menggenerasi rangkuman medis resmi yang memuat tanda tangan digital dokter dan kode verifikasi QR.
-
-8.2 Log Audit Imutabel (INSERT-Only Audit Trail)
-
-Untuk memenuhi UU Pelindungan Data Pribadi (UU PDP No. 27/2022), sistem mencatat setiap transaksi pembukaan, penyimpanan, dan pembaruan rekam medis ke dalam tabel audit_logs. Tabel ini dikonfigurasi secara imutabel (INSERT-Only), di mana perintah UPDATE atau DELETE ditolak oleh sistem database untuk mencegah manipulasi rekam jejak.
-
-8.3 Pemetaaan SatuSehat HL7 FHIR Kemenkes
-
-Data transaksi medis pada basis data SQLite dipetakan secara otomatis ke dalam skema JSON berstandar HL7 FHIR Kemenkes:
-
-* Patient ➔ Dipetakan dari tabel patients (NIK Dukcapil).
-* Encounter ➔ Dipetakan dari tabel encounters & appointments.
-* Condition ➔ Dipetakan dari diagnosis ICD-10 pada medical_records.
-* MedicationRequest ➔ Dipetakan dari kode KFA pada prescriptions.
+| Komponen | Versi terverifikasi | Peran |
+| --- | --- | --- |
+| PHP | ^8.3 | Runtime aplikasi |
+| Laravel | ^13.17 (terpasang 13.45) | Routing, auth session, middleware RBAC, Eloquent |
+| Inertia Laravel / adapter React | 3.8 / 2.3 | Penghubung controller ke komponen React tanpa REST terpisah |
+| React / Tailwind CSS / Framer Motion | 18.3 / 3.4 / 10.18 | UI responsif dan animasi |
+| Vite | 8 | Bundler aset frontend (`npm run build`) |
+| SQLite | 3 (`database/database.sqlite`) | Database berkas tunggal + trigger audit imutabel |
+| Laravel Reverb / Echo / pusher-js | 1.15 / 2.6 / 8.6 | WebSocket real-time + fallback polling |
+| barryvdh/laravel-dompdf | 3.1 | PDF resume medis satu halaman |
+| bacon/bacon-qr-code | 3.1 | Paspor QR verifikasi resume |
+| PHPUnit | 12.5 | Test feature/unit |
+
+Konfigurasi lingkungan: `.env` memakai `BROADCAST_CONNECTION=reverb` dengan `REVERB_*`/`VITE_REVERB_*`; `phpunit.xml` mengganti broadcaster menjadi `null` agar test tidak membutuhkan server WebSocket. Siaran real-time aktif hanya jika `php artisan reverb:start` dijalankan.
+
+## 3. Manajemen Peran & Hak Akses (RBAC 3-Role)
+
+| Modul | Admin/Staf | Dokter | Pasien | Catatan |
+| --- | --- | --- | --- | --- |
+| Login | `/admin/login` | `/dokter/login` | `/pasien/login` | Sesi dan pintu masuk terpisah |
+| Pendaftaran pasien | ✅ | ❌ | ❌ | `/admin/pendaftaran`, autocomplete NIK/no RM |
+| Buat & batalkan antrean | ✅ | ❌ | Lihat tiket | Dokter yang memanggil ke ruang periksa |
+| Panggil / panggil ulang / terlewat | ❌ | ✅ | Notifikasi real-time | Maksimal 3 panggilan sebelum `SKIPPED` |
+| Input & edit RME | ❌ | ✅ | ❌ | Hanya dokter pemilik encounter/record |
+| E-Resep KFA & alert alergi | ❌ | ✅ | Lihat etiket jadwal | `patients.allergy_notes` vs grup KFA |
+| Informed consent & SIP/STR | ❌ | ✅ | TTD pasien | Tersimpan di `informed_consents` |
+| Rujukan internal/eksternal | ❌ | ✅ | Lihat di riwayat | Internal membuat antrean poli tujuan |
+| Reset password pasien | ✅ | ❌ | Aktivasi mandiri | Verifikasi e-KTP fisik di loket |
+| Audit log | ✅ read-only | Terbatas pada RME sendiri | ❌ | Trigger menolak UPDATE/DELETE |
+| PDF resume | ❌ | ✅ stream | ✅ preview/unduh | QR verifikasi publik |
+| Break-glass & no-show | ❌ | ✅ | ❌ | Alasan wajib 10–500 karakter |
+| Manajemen pengguna & profil | ✅ | Profil tampilan | ✅ profil own | `/admin/pengguna`, `/admin/pengaturan`, `/pasien/profil` |
+
+## 4. Spesifikasi Halaman & Alur Kerja
+
+### 4.1 Admin/Staf
+
+1. **`/admin/login`** — username/password, kredensial demo `admin` / `admin`.
+2. **`/admin/dashboard`** — statistik (total pasien, kunjungan hari ini, menunggu, RME selesai), tabel antrean, formulir pendaftaran, reset password, dan aksi batal. Tidak ada tombol panggil maupun Buka RME.
+3. **Modal pendaftaran** — NIK, nama, tanggal lahir, telepon, poli, dan dokter tujuan; pasien baru otomatis mendapat akun portal dengan `is_password_set = false`.
+4. **Reset password** — mengosongkan `password_hash` dan menandai akun perlu aktivasi ulang; aksi tercatat di audit.
+5. **`/admin/pengguna` dan `/admin/audit`** — tab staf/pasien, aktif/nonaktif staf (akun sendiri dan admin terakhir tidak bisa dinonaktifkan), serta tabel audit trail read-only.
+6. **`/admin/pengaturan`** — profil dan kata sandi admin sendiri.
+
+### 4.2 Dokter
+
+1. **`/dokter/login`** — username/password; kredensial demo `dr.fajar` / `dokter123`. Sepuluh akun dokter dari `config/clinic.php` dibuat migrasi v1.2 dengan SIP/STR.
+2. **`/dokter/dashboard`** — profil + SIP/STR, statistik harian, antrean poli sendiri, aksi panggil berikutnya, panggil ulang, terlewat, dan mulai periksa; fallback reload 20 detik.
+3. **`/dokter/rme/{encounter}`** — SOAP, TTV, pemeriksaan penunjang, ICD-10/ICD-9, resep KFA, informed consent canvas untuk kode ICD-9 berisiko, rujukan, riwayat pasien, audit terbatas, dan TTE. Shortcut Ctrl+S.
+4. **`/dokter/riwayat`** — daftar kunjungan selesai milik dokter, edit RME, tautan PDF dan FHIR JSON.
+5. **`/dokter/break-glass`** — cari pasien terdaftar, isi alasan 10–500 karakter, buka/ reuse kunjungan IGD `IGD-xx`, audit `BREAK_GLASS`.
+
+### 4.3 Pasien
+
+1. **`/pasien/login`** — NIK 16 digit + password mandiri; akun belum aktif dialihkan ke aktivasi.
+2. **`/pasien/aktivasi`** — verifikasi NIK + tanggal lahir, buat password baru, auto-login.
+3. **`/pasien/dashboard`** — tiket antrean besar, penanda darurat, jumlah panggilan, timeline riwayat, unduh PDF, paspor QR; real-time via Echo + fallback 15 detik dan pesan khusus untuk `SKIPPED`.
+4. **`/pasien/pdf-preview`** — pratinjau dan unduh PDF satu halaman.
+5. **`/pasien/riwayat`** — riwayat kunjungan dengan diagnosis, tindakan, obat, dan rujukan.
+6. **`/pasien/paspor-qr`** — QR dari URL bertanda tangan `/verifikasi/resume/{record}` yang berlaku 90 hari.
+7. **`/pasien/profil`** — data diri dan kata sandi sendiri.
+
+### 4.4 Publik
+
+- **`/layar-antrean`** — layar TV ruang tunggu; Echo `public-queue-display`, fallback polling 5 detik, TTS bila browser mendukung.
+- **`/verifikasi/resume/{record}`** — halaman verifikasi QR bertanda tangan: identitas tersamarkan, dokter + SIP/STR, diagnosis, rujukan, jumlah consent, dan waktu penandatanganan.
+
+## 5. Mesin State Antrean
+
+```
+ADMIN daftar ──► WAITING ──► (dokter panggil) IN_PROGRESS ──► (simpan RME) COMPLETED
+                    │              │
+                    │              └─ 3x panggil, tidak hadir ──► SKIPPED
+                    └─ (admin batal) ──► CANCELLED
+```
+
+`QueueWorkflowService` menjadi satu titik transisi: memastikan dokter aktif, antrean hari ini dan kepemilikan dokter, menambah `call_count`, mengisi `called_at`, lalu memancarkan `App\Events\QueueStatusUpdated` (`queue.updated`) ke `patient-queue.{nik}` dan `public-queue-display`. Panel pasien/layar memuat ulang props Inertia saat menerima event; polling dipakai sebagai fallback bila Echo tidak tersedia.
+
+## 6. Modul Kepatuhan Medis
+
+- **TTE**: `users.sip_number` dan `users.str_number` di-backfill dari konfigurasi; `medical_records.doctor_signature` berisi nama dokter; SIP/STR tampil di form, PDF, FHIR `Practitioner`, dan verifikasi publik.
+- **Informed consent**: kode ICD-9 berisiko memunculkan canvas tanda tangan; data per prosedur tersimpan di `informed_consents` dan dipetakan ke FHIR `Consent`.
+- **Allergy alert**: `AllergyAlertService` mencocokkan `patients.allergy_notes` dengan grup alergi KFA sehingga peringatan Amber muncul di form RME.
+- **Rujukan**: `NONE`/`INTERN`/`EXTERNAL`; rujukan internal membuat antrean `WAITING` ke poli tujuan bila belum ada antrean aktif, dicatat sebagai `CREATE_REFERRAL`, dan dipetakan ke FHIR `ServiceRequest`.
+- **Break-glass**: alasan wajib tercatat di `audit_logs.reason` bersama aksi `BREAK_GLASS`.
+- **FHIR R4**: `/dokter/rme/{record}/fhir` menghasilkan Bundle `document` berisi Composition, Patient, Practitioner, Encounter, Condition, MedicationRequest, ServiceRequest, Consent, dan narasi SOAP; akses hanya untuk dokter pemilik rekam.
+
+## 7. Desain Basis Data (SQLite)
+
+Migrasi v1.2 bersifat aditif dan sudah diuji pada salinan database demo: tidak ada baris yang dihapus, `no_rm` dan kepemilikan dokter di-backfill, dan trigger audit dipertahankan.
+
+```sql
+users(
+  user_id PK, nik UNIQUE, username UNIQUE, password_hash,
+  full_name, role CHECK(role IN ('ADMIN','DOKTER','PASIEN')) DEFAULT 'PASIEN',
+  sip_number, str_number, is_password_set, is_active, created_at, updated_at
+)
+
+patients(
+  patient_id PK, nik UNIQUE, no_rm UNIQUE, -- RM-{tahun}-{id 6 digit}
+  full_name, birth_date, phone_number, allergy_notes, created_at, updated_at
+)
+
+appointments(
+  appointment_id PK, patient_id FK, queue_number, polyclinic_name, doctor_name,
+  status CHECK(status IN ('WAITING','IN_PROGRESS','COMPLETED','SKIPPED','CANCELLED')) DEFAULT 'WAITING',
+  call_count DEFAULT 0, is_emergency DEFAULT 0, called_at, visit_date,
+  created_at, updated_at,
+  INDEX (doctor_name, visit_date, status)
+)
+
+encounters(
+  encounter_id PK, appointment_id FK, patient_id FK,
+  doctor_id FK users NULL ON DELETE SET NULL,
+  systolic_bp, diastolic_bp, temperature, pulse_rate, respiratory_rate,
+  created_at, updated_at
+)
+
+medical_records(
+  record_id PK, encounter_id FK, patient_id FK,
+  doctor_id FK users NULL ON DELETE SET NULL,
+  subjective_notes, objective_notes, icd10_code, icd10_description,
+  icd9_code, icd9_description, supporting_exam_notes,
+  consent_given, consent_notes, plan_notes,
+  referral_type DEFAULT 'NONE', referral_target, doctor_signature,
+  created_at, updated_at
+)
+
+prescriptions(
+  prescription_id PK, record_id FK, medication_kfa_code,
+  medication_name, dosage, instruction_schedule, created_at
+)
+
+informed_consents(
+  consent_id PK, encounter_id FK ON DELETE CASCADE, patient_id FK ON DELETE CASCADE,
+  procedure_icd9_code, procedure_name, patient_signature_data, is_agreed,
+  created_at, updated_at, INDEX (patient_id, created_at)
+)
+
+audit_logs(
+  log_id PK, user_id FK, action_type, target_resource, reason,
+  ip_address, created_at
+)
+```
+
+Trigger `audit_logs_prevent_update` dan `audit_logs_prevent_delete` menolak perubahan atau penghapusan baris audit langsung dari SQL, melengkapi perlindungan pada level Eloquent.
+
+## 8. Desain UI/UX & Aksesibilitas
+
+- Palet: Off-White Slate `#F8FAFC` (40%), Deep Clinical Blue `#005A9C` (30%), Hygiene Teal `#008B8B` (20%), Slate Dark `#0F172A` (10%); aksen Amber `#D97706` untuk peringatan dan Forest Green `#15803D` untuk status selesai.
+- Mobile (360–640 px): satu kolom, navigasi bawah melayang, kartu pengganti tabel, target sentuh besar.
+- Tablet (641–1024 px): split view antrean/form atau ringkasan.
+- Desktop (≥1025 px): dashboard multi-kolom dengan tabel padat, pencarian, dan shortcut keyboard (Ctrl+S di form RME).
+
+## 9. Data Demo & Verifikasi Implementasi
+
+Kredensial demo dari `config/clinic.php`:
+
+| Peran | Lokasi masuk | Kredensial |
+| --- | --- | --- |
+| Admin | `/admin/login` | `admin` / `admin` |
+| Dokter | `/dokter/login` | `dr.fajar` / `dokter123` |
+| Pasien | `/pasien/login` | NIK `3171015803660001` / `pasien123` |
+
+Verifikasi terakhir: `php artisan test --compact` → 43 test, 361 assertion lulus; `npm run build` berhasil; `vendor/bin/pint --dirty --format agent` bersih; migrasi v1.2 dijalankan sukses pada salinan `database/database.sqlite` dengan seluruh data lama, 10 akun dokter, `no_rm`, kepemilikan encounter/record, dan trigger audit tetap utuh.

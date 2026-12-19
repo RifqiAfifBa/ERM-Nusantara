@@ -106,4 +106,20 @@ return [
             'category' => 'Antiinflamasi nonsteroid',
         ],
     ],
+
+    /*
+     * Sinonim alergi untuk peringatan dini resep. Kunci dicocokkan dengan nama
+     * obat KFA dan nilai daftar kata dicocokkan dengan catatan alergi pasien.
+     */
+    'allergy_groups' => [
+        'Amoxicillin' => ['penisilin', 'penicillin', 'amoksisilin', 'amoxicillin', 'ampisilin', 'ampicillin'],
+        'Ibuprofen' => ['nsaid', 'ibuprofen', 'diklofenak', 'diclofenac', 'asam mefenamat', 'naproksen'],
+        'Diclofenac' => ['nsaid', 'ibuprofen', 'diklofenak', 'diclofenac', 'asam mefenamat', 'naproksen'],
+        'Paracetamol' => ['parasetamol', 'paracetamol', 'acetaminophen'],
+        'Cetirizine' => ['cetirizine', 'setirizin', 'antihistamin'],
+        'Salbutamol' => ['salbutamol', 'albuterol'],
+        'Dexamethasone' => ['deksametason', 'dexamethasone', 'kortikosteroid', 'steroid'],
+        'Metformin' => ['metformin'],
+        'Amlodipine' => ['amlodipine', 'amlodipin'],
+    ],
 ];

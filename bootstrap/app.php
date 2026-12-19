@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withBroadcasting(__DIR__.'/../routes/channels.php')
     ->withMiddleware(function (Middleware $middleware): void {
         // Inertia dan header keamanan berlaku untuk seluruh halaman web.
         $middleware->web(append: [
@@ -27,9 +28,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Tamu diarahkan ke portal yang sesuai dengan area yang dibuka.
-        $middleware->redirectGuestsTo(fn (Request $request): string => $request->is('admin/*')
-            ? route('admin.login')
-            : route('pasien.login'));
+        $middleware->redirectGuestsTo(fn (Request $request): string => match (true) {
+            $request->is('admin', 'admin/*') => route('admin.login'),
+            $request->is('dokter', 'dokter/*') => route('dokter.login'),
+            default => route('pasien.login'),
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

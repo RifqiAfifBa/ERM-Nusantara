@@ -13,8 +13,12 @@ use LogicException;
  */
 class AuditTrail
 {
-    public function record(string $actionType, string $targetResource, ?User $actor = null): AuditLog
-    {
+    public function record(
+        string $actionType,
+        string $targetResource,
+        ?User $actor = null,
+        ?string $reason = null,
+    ): AuditLog {
         $actor ??= Auth::user();
 
         if (! $actor instanceof User) {
@@ -25,6 +29,7 @@ class AuditTrail
             'user_id' => $actor->user_id,
             'action_type' => $actionType,
             'target_resource' => Str::limit($targetResource, 100, ''),
+            'reason' => $reason === null ? null : Str::limit($reason, 1000, ''),
             'ip_address' => request()->ip() ?? '127.0.0.1',
             'created_at' => now(),
         ]);

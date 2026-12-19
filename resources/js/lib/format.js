@@ -111,6 +111,7 @@ export function statusLabel(status) {
             WAITING: 'Menunggu',
             IN_PROGRESS: 'Sedang dipanggil',
             COMPLETED: 'Selesai',
+            SKIPPED: 'Terlewat',
             CANCELLED: 'Dibatalkan',
         }[status] ?? status
     );

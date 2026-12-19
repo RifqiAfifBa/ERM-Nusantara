@@ -20,9 +20,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         if ($user instanceof User) {
-            return redirect()->route(
-                $user->isAdmin() ? 'admin.dashboard' : 'pasien.dashboard',
-            );
+            return redirect()->route($user->homeRouteName());
         }
 
         return Inertia::render('Patient/Login');
@@ -63,14 +61,14 @@ class AuthController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        if (! $user->isPasien()) {
+        if (! $user->isPasien() || ! $user->is_active) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect()
                 ->route('pasien.login')
-                ->withErrors(['nik' => 'Akun ini tidak dapat digunakan di portal pasien.']);
+                ->withErrors(['nik' => 'Akun portal pasien ini tidak aktif. Hubungi loket pendaftaran.']);
         }
 
         $request->session()->regenerate();

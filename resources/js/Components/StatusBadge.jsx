@@ -14,6 +14,11 @@ const statusMeta = {
         className: 'badge-completed',
         dot: 'bg-emerald-600',
     },
+    SKIPPED: {
+        label: 'Terlewat',
+        className: 'badge-cancelled',
+        dot: 'bg-orange-400',
+    },
     CANCELLED: {
         label: 'Dibatalkan',
         className: 'badge-cancelled',

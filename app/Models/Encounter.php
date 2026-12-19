@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 #[Fillable([
     'appointment_id',
     'patient_id',
+    'doctor_id',
     'systolic_bp',
     'diastolic_bp',
     'temperature',
@@ -38,9 +40,19 @@ class Encounter extends Model
         return $this->belongsTo(Patient::class, 'patient_id', 'patient_id');
     }
 
+    public function doctor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'doctor_id', 'user_id');
+    }
+
     public function medicalRecord(): HasOne
     {
         return $this->hasOne(MedicalRecord::class, 'encounter_id', 'encounter_id');
+    }
+
+    public function informedConsents(): HasMany
+    {
+        return $this->hasMany(InformedConsent::class, 'encounter_id', 'encounter_id');
     }
 
     protected function casts(): array

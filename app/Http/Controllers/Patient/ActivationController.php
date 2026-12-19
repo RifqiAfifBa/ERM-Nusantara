@@ -28,9 +28,7 @@ class ActivationController extends Controller
         $user = $request->user();
 
         if ($user instanceof User) {
-            return redirect()->route(
-                $user->isAdmin() ? 'admin.dashboard' : 'pasien.dashboard',
-            );
+            return redirect()->route($user->homeRouteName());
         }
 
         $activation = $request->session()->get(self::SESSION_KEY);
@@ -65,7 +63,7 @@ class ActivationController extends Controller
             ->where('role', User::ROLE_PASIEN)
             ->first();
 
-        if (! $patient instanceof Patient || ! $user instanceof User) {
+        if (! $patient instanceof Patient || ! $user instanceof User || ! $user->is_active) {
             return back()
                 ->withErrors(['nik' => 'Data NIK dan tanggal lahir tidak cocok dengan arsip rumah sakit.'])
                 ->onlyInput('nik');
@@ -122,6 +120,7 @@ class ActivationController extends Controller
         $user = User::query()
             ->where('user_id', $activation['user_id'])
             ->where('role', User::ROLE_PASIEN)
+            ->where('is_active', true)
             ->where('is_password_set', false)
             ->first();
 

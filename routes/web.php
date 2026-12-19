@@ -3,12 +3,18 @@
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Admin\FhirExportController;
-use App\Http\Controllers\Admin\MedicalRecordController;
 use App\Http\Controllers\Admin\PatientController;
-use App\Http\Controllers\Admin\QueueController;
+use App\Http\Controllers\Admin\QueueController as AdminQueueController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Dokter\AuthController as DokterAuthController;
+use App\Http\Controllers\Dokter\BreakGlassController;
+use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
+use App\Http\Controllers\Dokter\FhirExportController as DokterFhirExportController;
+use App\Http\Controllers\Dokter\HistoryController as DokterHistoryController;
+use App\Http\Controllers\Dokter\MedicalRecordController as DokterMedicalRecordController;
+use App\Http\Controllers\Dokter\QueueController as DokterQueueController;
 use App\Http\Controllers\Patient\ActivationController;
 use App\Http\Controllers\Patient\AuthController as PatientAuthController;
 use App\Http\Controllers\Patient\DashboardController as PatientDashboardController;
@@ -18,7 +24,7 @@ use App\Http\Controllers\PublicQueueDisplayController;
 use App\Http\Controllers\PublicVerificationController;
 use Illuminate\Support\Facades\Route;
 
-// Pintu publik diarahkan ke portal pasien; admin memakai tautan khusus petugas.
+// Pintu publik diarahkan ke portal pasien; petugas dan dokter memakai tautan khusus.
 Route::redirect('/', '/pasien/login');
 
 // Autentikasi admin internal.
@@ -26,6 +32,12 @@ Route::get('/admin/login', [AdminAuthController::class, 'create'])->name('admin.
 Route::post('/admin/login', [AdminAuthController::class, 'store'])
     ->middleware('throttle:login')
     ->name('admin.login.store');
+
+// Autentikasi dokter.
+Route::get('/dokter/login', [DokterAuthController::class, 'create'])->name('dokter.login');
+Route::post('/dokter/login', [DokterAuthController::class, 'store'])
+    ->middleware('throttle:login')
+    ->name('dokter.login.store');
 
 // Autentikasi pasien dan aktivasi akun mandiri.
 Route::get('/pasien/login', [PatientAuthController::class, 'create'])->name('pasien.login');
@@ -40,7 +52,7 @@ Route::post('/pasien/aktivasi/simpan', [ActivationController::class, 'store'])
     ->middleware('throttle:login')
     ->name('pasien.aktivasi.store');
 
-// Keluar sesi berlaku untuk kedua peran.
+// Keluar sesi berlaku untuk seluruh peran.
 Route::post('/logout', LogoutController::class)
     ->middleware('auth')
     ->name('logout');
@@ -54,7 +66,7 @@ Route::get('/verifikasi/resume/{record}', [PublicVerificationController::class, 
 Route::get('/layar-antrean', [PublicQueueDisplayController::class, 'index'])
     ->name('queue.display');
 
-// Area staf internal rumah sakit.
+// Area staf internal rumah sakit: pendaftaran, loket, audit, pengaturan, pengguna.
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:ADMIN'])->group(function (): void {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
@@ -63,25 +75,43 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:ADMIN'])->grou
     Route::post('/pasien/{patient}/reset-password', [PatientController::class, 'resetPassword'])
         ->name('patients.reset-password');
 
-    Route::post('/antrean/panggil', [QueueController::class, 'callNext'])->name('queue.call-next');
-    Route::post('/antrean/{appointment}/batal', [QueueController::class, 'cancel'])
+    Route::post('/antrean/{appointment}/batal', [AdminQueueController::class, 'cancel'])
         ->name('queue.cancel');
 
-    Route::get('/rme/{appointment}', [MedicalRecordController::class, 'create'])->name('rme.create');
-    Route::post('/rme/{appointment}', [MedicalRecordController::class, 'store'])->name('rme.store');
-    Route::get('/rme/edit/{record}', [MedicalRecordController::class, 'edit'])->name('rme.edit');
-    Route::put('/rme/edit/{record}', [MedicalRecordController::class, 'update'])->name('rme.update');
-    Route::get('/rme/{record}/pdf/stream', [MedicalRecordController::class, 'streamPdf'])
-        ->name('rme.pdf.stream');
-    Route::get('/rme/{record}/pdf/download', [MedicalRecordController::class, 'downloadPdf'])
-        ->name('rme.pdf.download');
-    Route::get('/rme/{record}/fhir', [FhirExportController::class, 'show'])->name('rme.fhir');
+    Route::get('/pengguna', [UserManagementController::class, 'index'])->name('users.index');
+    Route::patch('/pengguna/{user}/status', [UserManagementController::class, 'toggleStatus'])
+        ->name('users.toggle-status');
 
     Route::get('/audit', [AuditLogController::class, 'index'])->name('audit.index');
     Route::get('/pengaturan', [SettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/pengaturan/profil', [SettingsController::class, 'updateProfile'])->name('settings.profile');
     Route::put('/pengaturan/password', [SettingsController::class, 'updatePassword'])
         ->name('settings.password');
+});
+
+// Area dokter: antrean klinis, RME, rujukan, break-glass, FHIR, dan PDF.
+Route::prefix('dokter')->name('dokter.')->middleware(['auth', 'role:DOKTER'])->group(function (): void {
+    Route::get('/dashboard', [DokterDashboardController::class, 'index'])->name('dashboard');
+
+    Route::post('/antrean/panggil', [DokterQueueController::class, 'callNext'])->name('queue.call-next');
+    Route::post('/antrean/{appointment}/panggil-ulang', [DokterQueueController::class, 'recall'])
+        ->name('queue.recall');
+    Route::post('/antrean/{appointment}/lewati', [DokterQueueController::class, 'skip'])
+        ->name('queue.skip');
+    Route::post('/antrean/{appointment}/mulai', [DokterQueueController::class, 'startRme'])
+        ->name('queue.start-rme');
+
+    Route::get('/rme/{encounter}', [DokterMedicalRecordController::class, 'form'])->name('rme.form');
+    Route::post('/rme/{encounter}', [DokterMedicalRecordController::class, 'store'])->name('rme.store');
+    Route::put('/rme/{encounter}', [DokterMedicalRecordController::class, 'update'])->name('rme.update');
+    Route::get('/rme/{record}/pdf', [DokterMedicalRecordController::class, 'streamPdf'])->name('rme.pdf');
+    Route::get('/rme/{record}/fhir', [DokterFhirExportController::class, 'show'])->name('rme.fhir');
+
+    Route::get('/riwayat', [DokterHistoryController::class, 'index'])->name('history');
+
+    Route::get('/akses-darurat', [BreakGlassController::class, 'index'])->name('break-glass');
+    Route::get('/akses-darurat/cari', [BreakGlassController::class, 'search'])->name('break-glass.search');
+    Route::post('/akses-darurat', [BreakGlassController::class, 'store'])->name('break-glass.store');
 });
 
 // Portal pasien dan keluarga.

@@ -161,6 +161,18 @@ export default function PatientHistory({ patient, records, stats }) {
                                                         </p>
                                                     </div>
                                                 ) : null}
+
+                                                {record.referral_type && record.referral_type !== 'NONE' ? (
+                                                    <div className="mt-2.5 rounded-2xl border border-violet-200 bg-violet-50/70 p-3">
+                                                        <p className="text-[0.65rem] font-extrabold uppercase tracking-[0.12em] text-violet-700">
+                                                            Rujukan
+                                                        </p>
+                                                        <p className="mt-1 text-xs font-semibold text-violet-950">
+                                                            {record.referral_type === 'INTERN' ? 'Internal' : 'Eksternal'}
+                                                            {record.referral_target ? ` · ${record.referral_target}` : ''}
+                                                        </p>
+                                                    </div>
+                                                ) : null}
                                             </div>
 
                                             <div>

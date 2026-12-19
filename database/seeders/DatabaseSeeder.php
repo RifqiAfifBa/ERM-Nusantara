@@ -9,6 +9,7 @@ use App\Models\MedicalRecord;
 use App\Models\Patient;
 use App\Models\Prescription;
 use App\Models\User;
+use App\Support\ClinicCatalog;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,8 @@ class DatabaseSeeder extends Seeder
                 'role' => User::ROLE_ADMIN,
                 'is_password_set' => true,
             ]);
+
+            $this->seedDoctorAccounts();
 
             $patients = $this->seedPatients();
             $now = today();
@@ -320,6 +323,24 @@ class DatabaseSeeder extends Seeder
         });
     }
 
+    private function seedDoctorAccounts(): void
+    {
+        $password = (string) config('clinic.demo.doctor.password', 'dokter123');
+
+        foreach (app(ClinicCatalog::class)->doctors() as $doctor) {
+            User::create([
+                'nik' => null,
+                'username' => $doctor['username'],
+                'password_hash' => $password,
+                'full_name' => $doctor['name'],
+                'role' => User::ROLE_DOKTER,
+                'sip_number' => $doctor['sip_number'],
+                'str_number' => $doctor['str_number'],
+                'is_password_set' => true,
+            ]);
+        }
+    }
+
     /**
      * @return array<string, Patient>
      */
@@ -431,6 +452,10 @@ class DatabaseSeeder extends Seeder
     ): Appointment {
         $diagnoses = config('icd10', []);
         $procedures = config('icd9', []);
+        $doctorUser = User::query()
+            ->where('full_name', $doctor)
+            ->where('role', User::ROLE_DOKTER)
+            ->firstOrFail();
 
         $appointment = Appointment::create([
             'patient_id' => $patient->patient_id,
@@ -449,6 +474,7 @@ class DatabaseSeeder extends Seeder
         $encounter = Encounter::create([
             'appointment_id' => $appointment->appointment_id,
             'patient_id' => $patient->patient_id,
+            'doctor_id' => $doctorUser->user_id,
             'systolic_bp' => $vitals[0],
             'diastolic_bp' => $vitals[1],
             'temperature' => $vitals[2],
@@ -459,6 +485,7 @@ class DatabaseSeeder extends Seeder
         $record = MedicalRecord::create([
             'encounter_id' => $encounter->encounter_id,
             'patient_id' => $patient->patient_id,
+            'doctor_id' => $doctorUser->user_id,
             'subjective_notes' => $subjective,
             'objective_notes' => $objective,
             'icd10_code' => $diagnosisCode,
@@ -508,7 +535,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->recordAudit(
-            $admin,
+            $doctorUser,
             AuditLog::ACTION_CREATE_RME,
             'record:'.$record->record_id,
             $visitDate->copy()->addHour(),

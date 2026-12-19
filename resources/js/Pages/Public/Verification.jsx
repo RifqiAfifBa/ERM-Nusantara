@@ -107,6 +107,28 @@ export default function PublicVerification({ valid, verification, patient, recor
                                                 <span className="font-mono text-clinical">{record?.icd10_code}</span>
                                                 <span> · {record?.icd10_description}</span>
                                             </DataRow>
+                                            <DataRow label="SIP dokter">
+                                                <span className="font-mono">{record?.doctor_sip_number ?? '-'}</span>
+                                                {record?.doctor_str_number ? (
+                                                    <span className="block font-mono text-xs text-slate-500">
+                                                        STR {record.doctor_str_number}
+                                                    </span>
+                                                ) : null}
+                                            </DataRow>
+                                            {record?.referral_type && record.referral_type !== 'NONE' ? (
+                                                <DataRow label="Rujukan">
+                                                    {record.referral_type === 'INTERN' ? 'Internal' : 'Eksternal'}
+                                                    {record.referral_target ? ` · ${record.referral_target}` : ''}
+                                                </DataRow>
+                                            ) : null}
+                                            {record?.consent_count > 0 ? (
+                                                <DataRow label="Informed consent">
+                                                    {record.consent_count} persetujuan tindakan tersimpan
+                                                </DataRow>
+                                            ) : null}
+                                            <DataRow label="Ditandatangani">
+                                                {formatDateTime(record?.signed_at)}
+                                            </DataRow>
                                         </dl>
                                     </div>
                                 </section>

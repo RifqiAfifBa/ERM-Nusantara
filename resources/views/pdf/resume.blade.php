@@ -437,11 +437,31 @@
                     </table>
                 @endif
 
+                @if ($record->referral_type !== 'NONE')
+                    <p class="section-title" style="margin-top: 2mm;">Rujukan</p>
+                    <div class="soap-block">
+                        <span class="soap-label">{{ $record->referral_type === 'INTERN' ? 'Internal' : 'Eksternal' }}</span>
+                        <span class="soap-text">{{ $record->referral_target ?: '-' }}</span>
+                    </div>
+                @endif
+
                 <p class="section-title" style="margin-top: 2mm;">Persetujuan Pasien</p>
                 <div class="soap-text">
                     {{ $record->consent_given ? 'Persetujuan diberikan.' : 'Persetujuan tidak diberikan.' }}
                     {{ $record->consent_notes }}
                 </div>
+                @if ($informedConsents->isNotEmpty())
+                    <table class="medication-table" style="margin-top: 1.2mm;">
+                        @foreach ($informedConsents as $consent)
+                            <tr>
+                                <td>
+                                    <strong>{{ $consent->procedure_name }}</strong> (ICD-9 {{ $consent->procedure_icd9_code }})
+                                </td>
+                                <td>{{ $consent->is_agreed ? 'Setuju' : 'Tidak setuju' }}</td>
+                            </tr>
+                        @endforeach
+                    </table>
+                @endif
             </td>
         </tr>
     </table>
@@ -468,7 +488,10 @@
                 <div class="signature-name" style="margin-left: auto;">
                     {{ $record->doctor_signature ?: $appointment->doctor_name }}
                     <div style="margin-top: 0.6mm; font-weight: normal; color: #64748b; font-size: 6pt;">
-                        Dokter penanggung jawab
+                        Dokter penanggung jawab &middot; SIP {{ $doctorProfile['sip_number'] ?? '-' }}
+                        &middot; STR {{ $doctorProfile['str_number'] ?? '-' }}
+                        <br>
+                        Ditandatangani elektronik {{ $generatedAt->translatedFormat('j F Y, H:i') }} WIB
                     </div>
                 </div>
             </td>

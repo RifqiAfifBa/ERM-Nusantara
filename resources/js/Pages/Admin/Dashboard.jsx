@@ -1,4 +1,4 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../Components/AdminLayout';
 import DrawOutlineButton from '../../Components/DrawOutlineButton';
@@ -7,20 +7,16 @@ import Field from '../../Components/Field';
 import {
     ActivityIcon,
     AlertTriangleIcon,
-    ArrowRightIcon,
     CalendarIcon,
     CheckCircleIcon,
     ClipboardCheckIcon,
     ClipboardIcon,
     ClockIcon,
     ExternalLinkIcon,
-    FileTextIcon,
     KeyIcon,
-    PlayIcon,
     PlusIcon,
     SearchIcon,
     ShieldCheckIcon,
-    StethoscopeIcon,
     UsersIcon,
     XCircleIcon,
 } from '../../Components/Icons';
@@ -85,26 +81,10 @@ function QueueActions({ appointment, onCancel }) {
     const canCancel = ['WAITING', 'IN_PROGRESS'].includes(appointment.status);
 
     return (
-        <div className="flex flex-wrap items-center gap-2">
-            {appointment.record_id ? (
-                <Link
-                    href={`/admin/rme/edit/${appointment.record_id}`}
-                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-clinical/20 bg-clinical-soft px-3 text-xs font-bold text-clinical transition hover:border-clinical/40"
-                >
-                    <FileTextIcon size={15} />
-                    Lihat RME
-                </Link>
-            ) : ['WAITING', 'IN_PROGRESS'].includes(appointment.status) ? (
-                <Link
-                    href={`/admin/rme/${appointment.appointment_id}`}
-                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-clinical px-3 text-xs font-bold text-white shadow-sm transition hover:bg-clinical-dark"
-                >
-                    <StethoscopeIcon size={15} />
-                    {appointment.status === 'IN_PROGRESS' ? 'Lanjutkan' : 'Periksa'}
-                </Link>
-            ) : (
-                <span className="text-xs font-semibold text-slate-400">Tidak ada RME</span>
-            )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="text-xs font-semibold text-slate-400">
+                {appointment.has_record ? 'RME oleh dokter' : 'Menunggu dokter'}
+            </span>
 
             {canCancel ? (
                 <button
@@ -123,7 +103,6 @@ function QueueActions({ appointment, onCancel }) {
 export default function AdminDashboard({ stats, queues, currentQueue, polyclinics, today }) {
     const [registrationOpen, setRegistrationOpen] = useState(false);
     const [search, setSearch] = useState('');
-    const [calling, setCalling] = useState(false);
     const [cancelTarget, setCancelTarget] = useState(null);
     const [cancelling, setCancelling] = useState(false);
     const [lookup, setLookup] = useState(null);
@@ -180,36 +159,6 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
     const selectedPolyclinic = polyclinics?.find(
         (polyclinic) => polyclinic.name === form.data.polyclinic_name,
     );
-
-    const callNext = () => {
-        if (calling || currentQueue || stats.waitingQueue === 0) {
-            return;
-        }
-
-        setCalling(true);
-        router.post(
-            '/admin/antrean/panggil',
-            {},
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onFinish: () => setCalling(false),
-            },
-        );
-    };
-
-    useEffect(() => {
-        const onShortcut = (event) => {
-            if (event.altKey && event.key.toLowerCase() === 'n') {
-                event.preventDefault();
-                callNext();
-            }
-        };
-
-        window.addEventListener('keydown', onShortcut);
-
-        return () => window.removeEventListener('keydown', onShortcut);
-    });
 
     useEffect(() => {
         if (!registrationOpen || form.data.nik.length !== 16) {
@@ -444,18 +393,12 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
         );
     };
 
-    const activeRecordLink = currentQueue
-        ? currentQueue.record_id
-            ? `/admin/rme/edit/${currentQueue.record_id}`
-            : `/admin/rme/${currentQueue.appointment_id}`
-        : null;
-
     return (
         <AdminLayout title="Operasional Hari Ini" active="dashboard" fluid>
             <PageHeader
                 eyebrow={`Ruang Petugas · ${today.label}`}
                 title="Operasional hari ini"
-                description="Pantau antrean, panggil pasien, dan lengkapi rekam medis dari satu layar kerja."
+                description="Pantau antrean dan kelola pendaftaran. Panggilan pasien serta rekam medis dijalankan oleh dokter."
                 actions={
                     <>
                         <a
@@ -467,20 +410,6 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                             <ExternalLinkIcon size={17} />
                             Layar antrean
                         </a>
-                        <DrawOutlineButton
-                            variant="primary"
-                            onClick={callNext}
-                            loading={calling}
-                            disabled={calling || Boolean(currentQueue) || stats.waitingQueue === 0}
-                            className="min-h-[48px] px-5 text-sm"
-                            title="Panggil antrean berikutnya (Alt+N)"
-                        >
-                            <PlayIcon size={17} />
-                            Panggil berikutnya
-                            <kbd className="ml-1 hidden rounded-md border border-current px-1.5 py-0.5 text-[0.65rem] font-semibold opacity-70 lg:inline">
-                                Alt+N
-                            </kbd>
-                        </DrawOutlineButton>
                         <button type="button" onClick={openRegistration} className="btn-secondary min-h-[48px] text-sm">
                             <PlusIcon size={18} />
                             Daftarkan pasien
@@ -666,32 +595,20 @@ export default function AdminDashboard({ stats, queues, currentQueue, polyclinic
                                     <p className="mt-1 text-sm text-white/65">
                                         {currentQueue.polyclinic_name} &middot; {currentQueue.doctor_name}
                                     </p>
-                                    <Link
-                                        href={activeRecordLink}
-                                        className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-clinical transition hover:bg-hygiene-soft"
-                                    >
-                                        <StethoscopeIcon size={18} />
-                                        Buka rekam medis
-                                        <ArrowRightIcon size={16} />
-                                    </Link>
+                                    <p className="mt-5 rounded-2xl bg-white/10 px-4 py-3 text-xs leading-relaxed text-white/70">
+                                        Pasien sedang dilayani di ruang periksa. Panggilan antrean berikutnya dilakukan
+                                        oleh dokter melalui ruang kerja dokter.
+                                    </p>
                                 </>
                             ) : (
                                 <>
                                     <p className="mt-4 text-2xl font-extrabold leading-snug">
-                                        Ruang tunggu sedang tenang.
+                                        Belum ada pasien dipanggil.
                                     </p>
                                     <p className="mt-2 text-sm leading-relaxed text-white/65">
-                                        Panggil antrean berikutnya saat petugas ruang periksa siap menerima pasien.
+                                        Dokter akan memanggil antrean berikutnya dari ruang kerja dokter. Petugas cukup
+                                        memastikan pendaftaran hari ini sudah lengkap.
                                     </p>
-                                    <button
-                                        type="button"
-                                        onClick={callNext}
-                                        disabled={calling || stats.waitingQueue === 0}
-                                        className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-clinical transition hover:bg-hygiene-soft disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                        <PlayIcon size={17} />
-                                        {stats.waitingQueue === 0 ? 'Tidak ada antrean' : 'Panggil berikutnya'}
-                                    </button>
                                 </>
                             )}
                         </div>

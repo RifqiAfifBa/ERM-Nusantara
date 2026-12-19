@@ -27,6 +27,10 @@ const actionTones = {
     UPDATE_PROFILE: 'bg-slate-100 text-slate-700 ring-slate-200',
     CREATE_APPOINTMENT: 'bg-clinical-soft text-clinical ring-clinical/20',
     CALL_QUEUE: 'bg-hygiene-soft text-hygiene-dark ring-hygiene/20',
+    SKIP_QUEUE: 'bg-orange-50 text-orange-800 ring-orange-200',
+    BREAK_GLASS: 'bg-red-50 text-red-800 ring-red-300',
+    CREATE_REFERRAL: 'bg-violet-50 text-violet-700 ring-violet-200',
+    ACTIVATE_STAFF: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
     CANCEL_QUEUE: 'bg-red-50 text-red-700 ring-red-200',
     EXPORT_FHIR: 'bg-violet-50 text-violet-700 ring-violet-200',
     EXPORT_PDF: 'bg-violet-50 text-violet-700 ring-violet-200',
@@ -55,7 +59,7 @@ function ActorCell({ actor }) {
         <div className="min-w-0">
             <p className="truncate text-sm font-bold text-ink">{actor.full_name}</p>
             <p className="mt-0.5 text-xs text-slate-500">
-                {actor.role === 'ADMIN' ? 'Petugas' : 'Pasien'}
+                {actor.role === 'ADMIN' ? 'Petugas' : actor.role === 'DOKTER' ? 'Dokter' : 'Pasien'}
                 {actor.username ? ` · @${actor.username}` : ''}
             </p>
         </div>
@@ -257,6 +261,11 @@ export default function AuditLog({ logs, filters, actions, summary }) {
                                                 </td>
                                                 <td>
                                                     <ActionBadge action={log} />
+                                                    {log.reason ? (
+                                                        <p className="mt-1 max-w-[18rem] text-xs leading-relaxed text-slate-500">
+                                                            {log.reason}
+                                                        </p>
+                                                    ) : null}
                                                 </td>
                                                 <td>
                                                     <ActorCell actor={log.actor} />
@@ -285,6 +294,9 @@ export default function AuditLog({ logs, filters, actions, summary }) {
                                         <div className="mt-3">
                                             <ActorCell actor={log.actor} />
                                         </div>
+                                        {log.reason ? (
+                                            <p className="mt-2 text-xs leading-relaxed text-slate-600">{log.reason}</p>
+                                        ) : null}
                                         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                                             <span className="rounded-lg bg-slate-100 px-2 py-1 font-mono font-semibold text-slate-600">
                                                 {log.target_resource}

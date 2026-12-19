@@ -38,6 +38,11 @@ const queueMessages = {
         copy: 'Resume medis kunjungan ini sudah tersedia untuk dipratinjau atau diunduh.',
         icon: CheckCircleIcon,
     },
+    SKIPPED: {
+        title: 'Antrean terlewat',
+        copy: 'Nomor Anda terlewat dari panggilan. Segera hubungi petugas ruang periksa untuk arahan lanjutan.',
+        icon: AlertTriangleIcon,
+    },
     CANCELLED: {
         title: 'Antrean dibatalkan',
         copy: 'Jika membutuhkan layanan, silakan hubungi petugas pendaftaran rumah sakit.',
@@ -116,7 +121,23 @@ function QueueTicket({ queue }) {
                         <span className="inline-flex items-center gap-1.5">
                             <UserIcon size={14} /> {queue.doctor_name}
                         </span>
+                        {queue.is_emergency ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-400/20 px-2 py-0.5 font-bold text-red-100">
+                                <AlertTriangleIcon size={12} /> Darurat
+                            </span>
+                        ) : null}
+                        {queue.call_count > 0 ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 font-bold">
+                                Panggilan {queue.call_count}/3
+                            </span>
+                        ) : null}
                     </div>
+                    {queue.status === 'SKIPPED' ? (
+                        <p className="mt-3 rounded-xl bg-amber-300/20 px-3 py-2 text-xs font-semibold leading-relaxed text-amber-50">
+                            Dokter telah memanggil hingga tiga kali. Hubungi petugas ruang periksa agar dapat diarahkan
+                            kembali sesuai kebijakan fasilitas.
+                        </p>
+                    ) : null}
                 </div>
 
                 {queue.record_id ? (
@@ -157,16 +178,30 @@ export default function PatientDashboard({ patient, todayQueue, history = [], la
     const recordQuery = hasRecord ? `?record=${latestRecord.record_id}` : '';
 
     useEffect(() => {
-        const timer = window.setInterval(() => {
+        const refresh = () => {
             router.reload({
                 only: ['todayQueue', 'latestRecord', 'history', 'stats'],
                 preserveScroll: true,
                 preserveState: true,
             });
-        }, 15000);
+        };
+
+        if (patient?.nik && window.Echo) {
+            const channelName = `patient-queue.${patient.nik}`;
+            const channel = window.Echo.private(channelName);
+
+            channel.listen('.queue.updated', refresh);
+
+            return () => {
+                channel.stopListening('.queue.updated', refresh);
+                window.Echo.leave(channelName);
+            };
+        }
+
+        const timer = window.setInterval(refresh, 15000);
 
         return () => window.clearInterval(timer);
-    }, []);
+    }, [patient?.nik]);
 
     return (
         <PatientLayout title="Beranda" active="dashboard" wide>
