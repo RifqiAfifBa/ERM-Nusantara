@@ -20,7 +20,10 @@ class PublicQueueDisplayController extends Controller
             ->orderBy('queue_number')
             ->get();
 
-        $currentQueue = $queues->firstWhere('status', Appointment::STATUS_IN_PROGRESS);
+        $currentQueue = $queues
+            ->where('status', Appointment::STATUS_IN_PROGRESS)
+            ->sortByDesc(fn (Appointment $appointment): int => $appointment->called_at?->getTimestamp() ?? 0)
+            ->first();
 
         return Inertia::render('Public/QueueDisplay', [
             'facility' => config('clinic.hospital.name'),

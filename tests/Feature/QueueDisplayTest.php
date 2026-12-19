@@ -73,6 +73,31 @@ class QueueDisplayTest extends TestCase
                 ->where('currentQueue.called_at', now()->toIso8601String()));
     }
 
+    public function test_public_queue_display_shows_most_recent_call_across_doctors(): void
+    {
+        $this->travelTo(today()->setTime(9, 0));
+
+        Appointment::factory()->create([
+            'queue_number' => 'C-01',
+            'status' => Appointment::STATUS_IN_PROGRESS,
+            'visit_date' => today()->toDateString(),
+            'call_count' => 1,
+            'called_at' => now(),
+        ]);
+        $recalled = Appointment::factory()->create([
+            'queue_number' => 'F-02',
+            'status' => Appointment::STATUS_IN_PROGRESS,
+            'visit_date' => today()->toDateString(),
+            'call_count' => 2,
+            'called_at' => now()->addMinutes(5),
+        ]);
+
+        $this->get(route('queue.display'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('currentQueue.appointment_id', $recalled->appointment_id)
+                ->where('currentQueue.queue_number', 'F-02'));
+    }
+
     public function test_public_queue_display_handles_no_active_call(): void
     {
         $this->get(route('queue.display'))
