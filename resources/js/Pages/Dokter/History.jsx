@@ -110,6 +110,12 @@ export default function DokterHistory({ records, completedToday = [], stats, doc
                                                     >
                                                         <FileTextIcon size={15} /> Buka / koreksi RME
                                                     </Link>
+                                                    <Link
+                                                        href={`/dokter/surat-medis?record=${record.record_id}`}
+                                                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-900 transition hover:border-amber-300"
+                                                    >
+                                                        <ClipboardCheckIcon size={15} /> Buat surat
+                                                    </Link>
                                                     <a
                                                         href={record.pdf_url}
                                                         target="_blank"

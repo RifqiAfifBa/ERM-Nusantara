@@ -286,7 +286,7 @@ export default function PatientDashboard({ patient, todayQueue, history = [], la
                         </div>
                     </section>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-3">
                         {hasRecord ? (
                             <Link
                                 href={`/pasien/pdf-preview${recordQuery}`}
@@ -309,6 +309,20 @@ export default function PatientDashboard({ patient, todayQueue, history = [], la
                                 <span className="text-sm font-bold">Resume tersedia setelah kunjungan pertama.</span>
                             </div>
                         )}
+
+                        <Link
+                            href="/pasien/surat-sakit"
+                            className="group flex min-h-[4.5rem] items-center gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-amber-950 shadow-sm transition hover:border-amber-300 hover:bg-amber-100/80"
+                        >
+                            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-warning ring-1 ring-inset ring-amber-200">
+                                <CalendarIcon size={22} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-base font-extrabold">Surat sakit &amp; medis</span>
+                                <span className="mt-0.5 block text-xs text-amber-800">Unduh PDF resmi dokter</span>
+                            </span>
+                            <ArrowRightIcon size={18} className="shrink-0 text-amber-700/70 transition group-hover:translate-x-0.5" />
+                        </Link>
 
                         {hasRecord ? (
                             <Link

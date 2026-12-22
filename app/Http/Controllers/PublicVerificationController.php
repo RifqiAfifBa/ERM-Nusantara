@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MedicalCertificate;
 use App\Models\MedicalRecord;
+use App\Services\MedicalCertificatePdfService;
 use App\Services\ResumePdfService;
 use App\Support\ClinicCatalog;
 use Illuminate\Http\Request;
@@ -63,6 +65,61 @@ class PublicVerificationController extends Controller
                 'referral_target' => $record->referral_target,
                 'consent_count' => $record->encounter->informedConsents->count(),
                 'signed_at' => $record->created_at?->toIso8601String(),
+            ],
+            'facility' => config('clinic.hospital'),
+        ]);
+    }
+
+    public function showCertificate(
+        Request $request,
+        MedicalCertificate $certificate,
+        MedicalCertificatePdfService $pdfService,
+    ): Response {
+        $certificate->loadMissing(['patient', 'doctor', 'medicalRecord.encounter.appointment']);
+
+        $patient = $certificate->patient;
+        $appointment = $certificate->medicalRecord?->encounter?->appointment;
+        $doctorName = $certificate->doctor?->full_name
+            ?? $certificate->doctor_signature
+            ?? $appointment?->doctor_name
+            ?? '';
+        $doctorProfile = app(ClinicCatalog::class)->doctorProfile($doctorName);
+
+        if ($patient === null || $certificate->medicalRecord === null) {
+            abort(404, 'Data surat keterangan medis tidak lengkap.');
+        }
+
+        $expires = $request->query('expires');
+
+        return Inertia::render('Public/Verification', [
+            'valid' => true,
+            'documentType' => 'certificate',
+            'verification' => [
+                'code' => $pdfService->verificationCode($certificate),
+                'generated_at' => $certificate->issued_at?->toIso8601String() ?? $certificate->created_at?->toIso8601String(),
+                'valid_until' => is_numeric($expires)
+                    ? Carbon::createFromTimestamp((int) $expires)->toIso8601String()
+                    : null,
+                'checked_at' => now()->toIso8601String(),
+            ],
+            'patient' => [
+                'masked_name' => $this->maskName($patient->full_name),
+                'masked_nik' => Str::mask($patient->nik, '*', 4, 8),
+                'birth_year' => $patient->birth_date?->year,
+            ],
+            'certificate' => [
+                'certificate_number' => $certificate->certificate_number,
+                'type' => $certificate->type,
+                'type_label' => $certificate->typeLabel(),
+                'start_date' => $certificate->start_date?->toDateString(),
+                'end_date' => $certificate->end_date?->toDateString(),
+                'rest_days' => $certificate->rest_days,
+                'purpose' => $certificate->purpose,
+                'polyclinic_name' => $appointment?->polyclinic_name ?? '-',
+                'doctor_name' => $doctorName,
+                'doctor_sip_number' => $certificate->doctor?->sip_number ?? $doctorProfile['sip_number'],
+                'doctor_str_number' => $certificate->doctor?->str_number ?? $doctorProfile['str_number'],
+                'signed_at' => $certificate->issued_at?->toIso8601String() ?? $certificate->created_at?->toIso8601String(),
             ],
             'facility' => config('clinic.hospital'),
         ]);

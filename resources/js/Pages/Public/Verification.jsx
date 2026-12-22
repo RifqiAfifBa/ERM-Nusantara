@@ -11,9 +11,22 @@ function DataRow({ label, children }) {
     );
 }
 
-export default function PublicVerification({ valid, verification, patient, record, facility }) {
+export default function PublicVerification({
+    valid,
+    documentType = 'resume',
+    verification,
+    patient,
+    record,
+    certificate,
+    facility,
+}) {
+    const isCertificate = documentType === 'certificate';
+    const docHeading = isCertificate
+        ? `${certificate?.type_label ?? 'Surat keterangan medis'} terverifikasi`
+        : 'Resume medis terverifikasi';
+
     return (
-        <GuestLayout title="Verifikasi Resume Medis" maxWidth="max-w-4xl">
+        <GuestLayout title={isCertificate ? 'Verifikasi Surat Medis' : 'Verifikasi Resume Medis'} maxWidth="max-w-4xl">
             <div className="my-auto py-4">
                 {!valid ? (
                     <div className="overflow-hidden rounded-[2rem] border border-red-200 bg-white shadow-dock">
@@ -43,7 +56,7 @@ export default function PublicVerification({ valid, verification, patient, recor
                                         <ShieldCheckIcon size={14} /> Verifikasi publik
                                     </span>
                                     <h1 className="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                                        Resume medis terverifikasi
+                                        {docHeading}
                                     </h1>
                                     <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/65">
                                         Tautan bertanda tangan ini diterbitkan oleh {facility?.name ?? 'Rumah Sakit Nusantara Sehat'}.
@@ -96,40 +109,71 @@ export default function PublicVerification({ valid, verification, patient, recor
 
                                 <section>
                                     <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-[0.1em] text-slate-500">
-                                        <ShieldCheckIcon size={16} /> Data kunjungan
+                                        <ShieldCheckIcon size={16} /> {isCertificate ? 'Data surat' : 'Data kunjungan'}
                                     </h2>
                                     <div className="mt-3 rounded-2xl border border-slate-200 px-4">
-                                        <dl>
-                                            <DataRow label="Tanggal">{formatDate(record?.visit_date, 'full')}</DataRow>
-                                            <DataRow label="Poliklinik">{record?.polyclinic_name}</DataRow>
-                                            <DataRow label="Dokter">{record?.doctor_name}</DataRow>
-                                            <DataRow label="Diagnosis">
-                                                <span className="font-mono text-clinical">{record?.icd10_code}</span>
-                                                <span> · {record?.icd10_description}</span>
-                                            </DataRow>
-                                            <DataRow label="SIP dokter">
-                                                <span className="font-mono">{record?.doctor_sip_number ?? '-'}</span>
-                                                {record?.doctor_str_number ? (
-                                                    <span className="block font-mono text-xs text-slate-500">
-                                                        STR {record.doctor_str_number}
-                                                    </span>
+                                        {isCertificate ? (
+                                            <dl>
+                                                <DataRow label="Nomor surat">
+                                                    <span className="font-mono">{certificate?.certificate_number}</span>
+                                                </DataRow>
+                                                <DataRow label="Jenis">{certificate?.type_label}</DataRow>
+                                                {certificate?.type === 'SICK_LEAVE' && certificate?.start_date ? (
+                                                    <DataRow label="Istirahat">
+                                                        {certificate.rest_days} hari ({formatDate(certificate.start_date, 'short')} –{' '}
+                                                        {formatDate(certificate.end_date, 'short')})
+                                                    </DataRow>
                                                 ) : null}
-                                            </DataRow>
-                                            {record?.referral_type && record.referral_type !== 'NONE' ? (
-                                                <DataRow label="Rujukan">
-                                                    {record.referral_type === 'INTERN' ? 'Internal' : 'Eksternal'}
-                                                    {record.referral_target ? ` · ${record.referral_target}` : ''}
+                                                {certificate?.purpose ? (
+                                                    <DataRow label="Keperluan">{certificate.purpose}</DataRow>
+                                                ) : null}
+                                                <DataRow label="Poliklinik">{certificate?.polyclinic_name}</DataRow>
+                                                <DataRow label="Dokter">{certificate?.doctor_name}</DataRow>
+                                                <DataRow label="SIP dokter">
+                                                    <span className="font-mono">{certificate?.doctor_sip_number ?? '-'}</span>
+                                                    {certificate?.doctor_str_number ? (
+                                                        <span className="block font-mono text-xs text-slate-500">
+                                                            STR {certificate.doctor_str_number}
+                                                        </span>
+                                                    ) : null}
                                                 </DataRow>
-                                            ) : null}
-                                            {record?.consent_count > 0 ? (
-                                                <DataRow label="Informed consent">
-                                                    {record.consent_count} persetujuan tindakan tersimpan
+                                                <DataRow label="Ditandatangani">
+                                                    {formatDateTime(certificate?.signed_at)}
                                                 </DataRow>
-                                            ) : null}
-                                            <DataRow label="Ditandatangani">
-                                                {formatDateTime(record?.signed_at)}
-                                            </DataRow>
-                                        </dl>
+                                            </dl>
+                                        ) : (
+                                            <dl>
+                                                <DataRow label="Tanggal">{formatDate(record?.visit_date, 'full')}</DataRow>
+                                                <DataRow label="Poliklinik">{record?.polyclinic_name}</DataRow>
+                                                <DataRow label="Dokter">{record?.doctor_name}</DataRow>
+                                                <DataRow label="Diagnosis">
+                                                    <span className="font-mono text-clinical">{record?.icd10_code}</span>
+                                                    <span> · {record?.icd10_description}</span>
+                                                </DataRow>
+                                                <DataRow label="SIP dokter">
+                                                    <span className="font-mono">{record?.doctor_sip_number ?? '-'}</span>
+                                                    {record?.doctor_str_number ? (
+                                                        <span className="block font-mono text-xs text-slate-500">
+                                                            STR {record.doctor_str_number}
+                                                        </span>
+                                                    ) : null}
+                                                </DataRow>
+                                                {record?.referral_type && record.referral_type !== 'NONE' ? (
+                                                    <DataRow label="Rujukan">
+                                                        {record.referral_type === 'INTERN' ? 'Internal' : 'Eksternal'}
+                                                        {record.referral_target ? ` · ${record.referral_target}` : ''}
+                                                    </DataRow>
+                                                ) : null}
+                                                {record?.consent_count > 0 ? (
+                                                    <DataRow label="Informed consent">
+                                                        {record.consent_count} persetujuan tindakan tersimpan
+                                                    </DataRow>
+                                                ) : null}
+                                                <DataRow label="Ditandatangani">
+                                                    {formatDateTime(record?.signed_at)}
+                                                </DataRow>
+                                            </dl>
+                                        )}
                                     </div>
                                 </section>
                             </div>

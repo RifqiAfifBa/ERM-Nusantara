@@ -70,6 +70,11 @@ class MedicalRecord extends Model
             ->latestOfMany('consent_id');
     }
 
+    public function medicalCertificates(): HasMany
+    {
+        return $this->hasMany(MedicalCertificate::class, 'record_id', 'record_id');
+    }
+
     protected function casts(): array
     {
         return [

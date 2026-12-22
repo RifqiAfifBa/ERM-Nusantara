@@ -61,6 +61,11 @@ class Patient extends Model
         return $this->hasMany(InformedConsent::class, 'patient_id', 'patient_id');
     }
 
+    public function medicalCertificates(): HasMany
+    {
+        return $this->hasMany(MedicalCertificate::class, 'patient_id', 'patient_id');
+    }
+
     public function latestMedicalRecord(): HasOne
     {
         return $this->hasOne(MedicalRecord::class, 'patient_id', 'patient_id')

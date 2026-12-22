@@ -13,11 +13,13 @@ use App\Http\Controllers\Dokter\BreakGlassController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Dokter\FhirExportController as DokterFhirExportController;
 use App\Http\Controllers\Dokter\HistoryController as DokterHistoryController;
+use App\Http\Controllers\Dokter\MedicalCertificateController as DokterMedicalCertificateController;
 use App\Http\Controllers\Dokter\MedicalRecordController as DokterMedicalRecordController;
 use App\Http\Controllers\Dokter\QueueController as DokterQueueController;
 use App\Http\Controllers\Patient\ActivationController;
 use App\Http\Controllers\Patient\AuthController as PatientAuthController;
 use App\Http\Controllers\Patient\DashboardController as PatientDashboardController;
+use App\Http\Controllers\Patient\MedicalCertificateController as PatientMedicalCertificateController;
 use App\Http\Controllers\Patient\ProfileController;
 use App\Http\Controllers\Patient\ResumeController;
 use App\Http\Controllers\PublicQueueDisplayController;
@@ -61,6 +63,9 @@ Route::post('/logout', LogoutController::class)
 Route::get('/verifikasi/resume/{record}', [PublicVerificationController::class, 'show'])
     ->middleware('signed')
     ->name('verifikasi.resume');
+Route::get('/verifikasi/surat/{certificate}', [PublicVerificationController::class, 'showCertificate'])
+    ->middleware('signed')
+    ->name('verifikasi.surat');
 
 // Layar TV ruang tunggu; data yang tampil dibatasi pada antrean hari ini.
 Route::get('/layar-antrean', [PublicQueueDisplayController::class, 'index'])
@@ -110,6 +115,11 @@ Route::prefix('dokter')->name('dokter.')->middleware(['auth', 'role:DOKTER'])->g
 
     Route::get('/riwayat', [DokterHistoryController::class, 'index'])->name('history');
 
+    Route::get('/surat-medis', [DokterMedicalCertificateController::class, 'index'])->name('certificates.index');
+    Route::post('/surat-medis', [DokterMedicalCertificateController::class, 'store'])->name('certificates.store');
+    Route::put('/surat-medis/{certificate}', [DokterMedicalCertificateController::class, 'update'])->name('certificates.update');
+    Route::get('/surat-medis/{certificate}/pdf', [DokterMedicalCertificateController::class, 'streamPdf'])->name('certificates.pdf');
+
     Route::get('/akses-darurat', [BreakGlassController::class, 'index'])->name('break-glass');
     Route::get('/akses-darurat/cari', [BreakGlassController::class, 'search'])->name('break-glass.search');
     Route::post('/akses-darurat', [BreakGlassController::class, 'store'])->name('break-glass.store');
@@ -123,6 +133,10 @@ Route::prefix('pasien')->name('pasien.')->middleware(['auth', 'role:PASIEN'])->g
     Route::get('/pdf/stream', [ResumeController::class, 'stream'])->name('pdf.stream');
     Route::get('/pdf/download', [ResumeController::class, 'download'])->name('pdf.download');
     Route::get('/paspor-qr', [ResumeController::class, 'qrPassport'])->name('qr-passport');
+
+    Route::get('/surat-sakit', [PatientMedicalCertificateController::class, 'index'])->name('certificates.index');
+    Route::get('/surat-sakit/{certificate}/stream', [PatientMedicalCertificateController::class, 'stream'])->name('certificates.stream');
+    Route::get('/surat-sakit/{certificate}/download', [PatientMedicalCertificateController::class, 'download'])->name('certificates.download');
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');

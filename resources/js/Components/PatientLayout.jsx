@@ -4,6 +4,7 @@ import FlashMessage from './FlashMessage';
 import SIMRSLiquidNavbar from './SIMRSLiquidNavbar';
 import TextScaleControl from './TextScaleControl';
 import {
+    ClipboardCheckIcon,
     FileTextIcon,
     HistoryIcon,
     HomeIcon,
@@ -15,6 +16,7 @@ const navigation = [
     { key: 'dashboard', label: 'Beranda', href: '/pasien/dashboard', icon: HomeIcon },
     { key: 'history', label: 'Riwayat', href: '/pasien/riwayat', icon: HistoryIcon },
     { key: 'resume', label: 'Resume', href: '/pasien/pdf-preview', icon: FileTextIcon },
+    { key: 'certificates', label: 'Surat Sakit', href: '/pasien/surat-sakit', icon: ClipboardCheckIcon },
     { key: 'qr', label: 'Paspor QR', href: '/pasien/paspor-qr', icon: QrCodeIcon },
     { key: 'profile', label: 'Profil', href: '/pasien/profil', icon: UserIcon },
 ];

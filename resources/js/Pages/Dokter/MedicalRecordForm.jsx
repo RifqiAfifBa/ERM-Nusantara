@@ -421,6 +421,15 @@ export default function DokterMedicalRecordForm({
                             <ArrowLeftIcon size={18} />
                             Antrean
                         </Link>
+                        {isEdit && record?.record_id ? (
+                            <Link
+                                href={`/dokter/surat-medis?record=${record.record_id}`}
+                                className="btn-secondary min-h-[48px] px-4 text-sm"
+                            >
+                                <FileTextIcon size={18} />
+                                Surat Medis
+                            </Link>
+                        ) : null}
                         <DrawOutlineButton
                             type="submit"
                             form="rme-form"

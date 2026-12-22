@@ -5,6 +5,7 @@ import FlashMessage from './FlashMessage';
 import {
     CloseIcon,
     DashboardIcon,
+    FileTextIcon,
     HistoryIcon,
     LogoutIcon,
     MenuIcon,
@@ -16,6 +17,7 @@ import {
 const navigation = [
     { key: 'dashboard', label: 'Antrean & Layanan', href: '/dokter/dashboard', icon: DashboardIcon },
     { key: 'history', label: 'Riwayat Pasien', href: '/dokter/riwayat', icon: HistoryIcon },
+    { key: 'certificates', label: 'Surat Medis', href: '/dokter/surat-medis', icon: FileTextIcon },
     { key: 'break-glass', label: 'Akses Darurat', href: '/dokter/akses-darurat', icon: ShieldCheckIcon },
 ];
 

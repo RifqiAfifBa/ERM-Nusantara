@@ -71,6 +71,11 @@ class User extends Authenticatable
         return $this->hasMany(MedicalRecord::class, 'doctor_id', 'user_id');
     }
 
+    public function medicalCertificates(): HasMany
+    {
+        return $this->hasMany(MedicalCertificate::class, 'doctor_id', 'user_id');
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
